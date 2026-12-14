@@ -8,6 +8,7 @@ from PIL import Image, ImageTk
 class Preview(ttk.Frame):
     def __init__(self,parent):
         super().__init__(parent)
+        self.effect='original'
         self.cap=None
         self.job=None
         self.playing=False
@@ -42,11 +43,22 @@ class Preview(ttk.Frame):
         hours,minutes=divmod(minutes,60)
         self.clock.configure(text=f"{hours:02d}:{minutes:02d}:{seconds:02d}.{ms:03d}")
         self.seek.set(index)
+        if self.effect=="gray":
+            frame=cv2.cvtColor(cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY),cv2.COLOR_GRAY2BGR)
+        elif self.effect=="contrast":
+            frame=cv2.convertScaleAbs(frame,alpha=1.25,beta=-16)
+        elif self.effect=="bright":
+            frame=cv2.convertScaleAbs(frame,alpha=1,beta=25)
         im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
         im.thumbnail((640,360))
         self.photo=ImageTk.PhotoImage(im)
         self.image.configure(image=self.photo)
         return True
+    def set_effect(self,effect):
+        self.effect=effect
+        if self.cap and not self.playing:
+            self.cap.set(cv2.CAP_PROP_POS_FRAMES,max(0,self.cap.get(cv2.CAP_PROP_POS_FRAMES)-1))
+            self.show()
     def scrub(self,event=None):
         if self.cap:
             self.cap.set(cv2.CAP_PROP_POS_FRAMES,int(self.seek.get()))
