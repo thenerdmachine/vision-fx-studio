@@ -5,6 +5,7 @@ import threading
 import subprocess
 from pathlib import Path
 from .auto_clip import detect
+from .sequence_export import export_sequence
 from .timeline_view import TimelineView
 from .timeline_model import Timeline
 from .preview_widget import Preview
@@ -106,15 +107,17 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         for i in reversed(listing.curselection()):
             del ranges[i]
         refresh()
-    def export():
+    def export(all_clips=False):
         p=source.get()
         if not p: return
         clip=next((c for c in timeline.model.clips if c.uid==timeline.selected),None)
-        if not clip:
+        if not clip and not all_clips:
             messagebox.showinfo("VISION FX","Selecione um clipe para exportar.",parent=win)
             return
-        p=clip.source
-        a,b=clip.start/timeline.fps,clip.end/timeline.fps
+        if not all_clips:
+            p=clip.source
+            a,b=clip.start/timeline.fps,clip.end/timeline.fps
+        clips=list(timeline.model.clips)
         target=filedialog.asksaveasfilename(parent=win,defaultextension=".mp4",filetypes=[("MP4","*.mp4"),("MKV","*.mkv"),("MOV","*.mov"),("WebM","*.webm")])
         if not target: return
         try:
@@ -126,6 +129,13 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         effect=embedded.effect
         brightness,contrast,saturation=embedded.adjustments
         def task():
+            if all_clips:
+                filters=[]
+                if (brightness,contrast,saturation)!=(0,1,1):
+                    filters.append(f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation}")
+                basic={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
+                if effect in basic:filters.append(basic[effect])
+                return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,**settings)
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
             filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
             if effect in filters:
@@ -193,6 +203,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         ttk.Label(row,text=label).pack(side="left")
         ttk.Entry(row,textvariable=var,width=5).pack(side="left")
     ttk.Button(win,text="Exportar clipe selecionado",command=export).pack(anchor="w")
+    ttk.Button(win,text="Exportar timeline completa",command=lambda:export(True)).pack(anchor="w")
     ttk.Label(win,textvariable=status).pack(fill="x")
     return win
 
