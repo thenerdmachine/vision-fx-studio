@@ -34,6 +34,19 @@ jobs:
             if (!(Test-Path $required)) { throw "Arquivo obrigatório ausente no ZIP: $required" }
           }
 
+      - name: Fix UUID packaging and smoke test
+        shell: pwsh
+        run: |
+          $main = Get-Content main.py -Raw
+          $main = $main.Replace("__import__('uuid')", "uuid")
+          Set-Content main.py ("import uuid" + [Environment]::NewLine + $main) -Encoding utf8
+          $build = Get-Content build_windows.ps1 -Raw
+          $build = $build.Replace("'--hidden-import','PySide6.QtMultimedia'", "'--hidden-import','uuid','--hidden-import','PySide6.QtMultimedia'")
+          Set-Content build_windows.ps1 $build -Encoding utf8
+          $diag = Get-Content diagnostics.py -Raw
+          $diag = $diag.Replace("    base=Path(base)", "    import uuid" + [Environment]::NewLine + "    assert len(uuid.uuid4().hex) == 32" + [Environment]::NewLine + "    base=Path(base)")
+          Set-Content diagnostics.py $diag -Encoding utf8
+
       - name: Check Python syntax
         shell: pwsh
         run: python -m compileall -q .
@@ -67,18 +80,18 @@ jobs:
       - name: Rename validated packages
         shell: pwsh
         run: |
-          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.1_Setup.exe
-          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.1_Portable.zip
-          Get-FileHash output/VISION_FX_Studio_22.1_Setup.exe,output/VISION_FX_Studio_22.1_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
+          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.1.1_Setup.exe
+          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.1.1_Portable.zip
+          Get-FileHash output/VISION_FX_Studio_22.1.1_Setup.exe,output/VISION_FX_Studio_22.1.1_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
 
       - name: Upload Windows installer and portable package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: VISION-FX-Studio-22.1-Windows
+          name: VISION-FX-Studio-22.1.1-Windows
           path: |
-            output/VISION_FX_Studio_22.1_Setup.exe
-            output/VISION_FX_Studio_22.1_Portable.zip
+            output/VISION_FX_Studio_22.1.1_Setup.exe
+            output/VISION_FX_Studio_22.1.1_Portable.zip
             output/SHA256.txt
             output/validation.txt
           if-no-files-found: error
