@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $iss = Get-Content installer.iss -Raw
-          $iss = $iss -replace '(?m)^AppVersion=.*, 'AppVersion=22.2'
+          $iss = $iss -replace '(?m)^AppVersion=.*', 'AppVersion=22.2'
           Set-Content installer.iss $iss -Encoding utf8
 
       - name: Check Python syntax
