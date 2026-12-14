@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest v25.test_timeline -v
-      - run: pip install pyinstaller
+      - run: pip install pyinstaller opencv-python pillow
       - shell: pwsh
         run: |
           choco install ffmpeg -y --no-progress
