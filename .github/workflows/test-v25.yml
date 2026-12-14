@@ -1,0 +1,19 @@
+name: Test VISION FX 25
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'v25/**'
+      - '.github/workflows/test-v25.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m compileall -q v25
+      - run: python -m unittest v25.test_timeline -v
