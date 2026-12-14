@@ -9,6 +9,7 @@ class Preview(ttk.Frame):
     def __init__(self,parent):
         super().__init__(parent)
         self.effect='original'
+        self.adjustments=(0.0,1.0,1.0)
         self.cap=None
         self.job=None
         self.playing=False
@@ -49,11 +50,21 @@ class Preview(ttk.Frame):
             frame=cv2.convertScaleAbs(frame,alpha=1.25,beta=-16)
         elif self.effect=="bright":
             frame=cv2.convertScaleAbs(frame,alpha=1,beta=25)
+        brightness,contrast,saturation=self.adjustments
+        if self.adjustments!=(0.0,1.0,1.0):
+            import numpy as np
+            frame=np.clip((frame.astype(np.float32)-128)*contrast+128+brightness*255,0,255).astype(np.uint8)
+            hsv=cv2.cvtColor(frame,cv2.COLOR_BGR2HSV)
+            hsv[:,:,1]=np.clip(hsv[:,:,1].astype(np.float32)*saturation,0,255).astype(np.uint8)
+            frame=cv2.cvtColor(hsv,cv2.COLOR_HSV2BGR)
         im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
         im.thumbnail((640,360))
         self.photo=ImageTk.PhotoImage(im)
         self.image.configure(image=self.photo)
         return True
+    def set_adjustments(self,brightness,contrast,saturation):
+        self.adjustments=(brightness,contrast,saturation)
+        self.set_effect(self.effect)
     def set_effect(self,effect):
         self.effect=effect
         if self.cap and not self.playing:
