@@ -1,0 +1,87 @@
+name: Build VISION FX Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'VISION_FX_Studio_22_Pessoal.zip'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+
+      - name: Extract VISION FX Studio source
+        shell: pwsh
+        run: |
+          $archive = Join-Path $PWD 'VISION_FX_Studio_22_Pessoal.zip'
+          if (!(Test-Path $archive)) { throw 'Arquivo VISION_FX_Studio_22_Pessoal.zip ausente. Faça upload na raiz do repositorio.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $PWD -Force
+          foreach ($required in @('main.py','requirements.txt','build_windows.ps1','installer.iss','assets/vision.ico')) {
+            if (!(Test-Path $required)) { throw "Arquivo obrigatório ausente no ZIP: $required" }
+          }
+
+      - name: Check Python syntax
+        shell: pwsh
+        run: python -m compileall -q .
+
+      - name: Install FFmpeg and Inno Setup
+        shell: pwsh
+        run: |
+          choco install ffmpeg innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar ferramentas de compilacao' }
+          $env:Path += ';C:\ProgramData\chocolatey\bin'
+          $ff = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg\tools' -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$ff) { throw 'FFmpeg nao encontrado apos instalar' }
+          & $ff.FullName -version | Select-Object -First 1
+
+      - name: Compile and self-test Windows editor
+        shell: pwsh
+        run: |
+          $ff = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg\tools' -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$ff) { throw 'FFmpeg nao encontrado' }
+          & .\build_windows.ps1 -FFmpegDir $ff.DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "Falha no build: $LASTEXITCODE" }
+
+      - name: Test installed application and uninstaller
+        shell: pwsh
+        run: .\test_installer.ps1
+
+      - name: Test portable application
+        shell: pwsh
+        run: .\test_portable.ps1
+
+      - name: Upload Windows installer and portable package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VISION-FX-Studio-22-Windows
+          path: |
+            output/VISION_FX_Studio_22_Setup.exe
+            output/VISION_FX_Studio_22_Portable.zip
+            output/SHA256.txt
+            output/validation.txt
+          if-no-files-found: error
+
+      - name: Upload logs if build fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VISION-FX-Build-Logs
+          path: |
+            output/*.log
+            output/*.txt
+          if-no-files-found: ignore
