@@ -124,12 +124,16 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             return
         c,d=codec.get(),device.get()
         effect=embedded.effect
+        brightness,contrast,saturation=embedded.adjustments
         def task():
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
             filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
             if effect in filters:
                 i=cmd.index("-vf")
                 cmd[i+1]=filters[effect]+","+cmd[i+1]
+            if (brightness,contrast,saturation)!=(0,1,1):
+                i=cmd.index("-vf")
+                cmd[i+1]=f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation},"+cmd[i+1]
             i=cmd.index("-i")
             cmd[i:i]=["-ss",str(a)]
             cmd[-1:-1]=["-t",str(b-a)]
@@ -148,6 +152,17 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Label(tools,text="EFEITOS VISUAIS").pack(pady=(12,4))
     for label,effect in [("Original","original"),("Preto e branco","gray"),("Contraste","contrast"),("Brilho","bright")]:
         ttk.Button(tools,text=label,command=lambda e=effect:embedded.set_effect(e)).pack(fill="x")
+    adjustments=[tk.DoubleVar(master=win,value=x) for x in (0,1,1)]
+    def adjust(_=None):
+        embedded.set_adjustments(*(v.get() for v in adjustments))
+    for label,var,lo,hi in zip(("Brilho","Contraste","Saturação"),adjustments,(-.25,.5,0),(.25,2,2)):
+        ttk.Label(tools,text=label).pack(anchor="w")
+        ttk.Scale(tools,from_=lo,to=hi,variable=var,command=adjust).pack(fill="x")
+    def preset(values):
+        for v,x in zip(adjustments,values):v.set(x)
+        adjust()
+    ttk.Button(tools,text="FPS cinematográfico",command=lambda:preset((-.03,1.25,.8))).pack(fill="x")
+    ttk.Button(tools,text="Resetar ajustes",command=lambda:preset((0,1,1))).pack(fill="x")
     ttk.Button(tools,text="Reproduzir com áudio (externo)",command=preview).pack(fill="x")
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
     listing.pack_forget()
