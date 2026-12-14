@@ -1,0 +1,41 @@
+name: Build VISION FX 25 Preview
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-v25-preview.yml'
+      - 'v25/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest v25.test_timeline -v
+      - run: pip install pyinstaller
+      - shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          $bin = Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (!$bin) { throw "FFmpeg not found" }
+          $play = Join-Path $bin.DirectoryName "ffplay.exe"
+          if (!(Test-Path $play)) { throw "FFplay not found" }
+          @'
+          from v25.editor_panel import open_panel
+          import os, sys
+          from pathlib import Path
+          root = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+          os.environ["PATH"] = str(root) + os.pathsep + os.environ.get("PATH", "")
+          open_panel(ffmpeg=str(root / "ffmpeg.exe")).mainloop()
+          '@ | Set-Content launch_v25.py -Encoding utf8
+          python -m PyInstaller --noconfirm --onefile --windowed --name VISION_FX_Studio_25_Preview --add-binary "$($bin.FullName);." --add-binary "$play;." launch_v25.py
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VISION-FX-Studio-25-Preview-Windows
+          path: dist/VISION_FX_Studio_25_Preview.exe
+          if-no-files-found: error
