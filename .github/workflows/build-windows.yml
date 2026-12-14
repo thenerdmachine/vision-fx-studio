@@ -38,65 +38,7 @@ jobs:
         shell: pwsh
         run: |
           $iss = Get-Content installer.iss -Raw
-          $iss = $iss -replace '(?m)^AppVersion=.*      - name: Check Python syntax
-        shell: pwsh
-        run: python -m compileall -q .
-
-      - name: Install FFmpeg and Inno Setup
-        shell: pwsh
-        run: |
-          choco install ffmpeg innosetup -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar ferramentas de compilacao' }
-          $env:Path += ';C:\ProgramData\chocolatey\bin'
-          $ff = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg\tools' -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$ff) { throw 'FFmpeg nao encontrado apos instalar' }
-          & $ff.FullName -version | Select-Object -First 1
-
-      - name: Compile and self-test Windows editor
-        shell: pwsh
-        run: |
-          $ff = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg\tools' -Filter ffmpeg.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (!$ff) { throw 'FFmpeg nao encontrado' }
-          & .\build_windows.ps1 -FFmpegDir $ff.DirectoryName
-          if ($LASTEXITCODE -ne 0) { throw "Falha no build: $LASTEXITCODE" }
-
-      - name: Test installed application and uninstaller
-        shell: pwsh
-        run: .\test_installer.ps1
-
-      - name: Test portable application
-        shell: pwsh
-        run: .\test_portable.ps1
-
-      - name: Rename validated packages
-        shell: pwsh
-        run: |
-          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.2_Setup.exe
-          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.2_Portable.zip
-          Get-FileHash output/VISION_FX_Studio_22.2_Setup.exe,output/VISION_FX_Studio_22.2_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
-
-      - name: Upload Windows installer and portable package
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: VISION-FX-Studio-22.2-Windows
-          path: |
-            output/VISION_FX_Studio_22.2_Setup.exe
-            output/VISION_FX_Studio_22.2_Portable.zip
-            output/SHA256.txt
-            output/validation.txt
-          if-no-files-found: error
-
-      - name: Upload logs if build fails
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: VISION-FX-Build-Logs
-          path: |
-            output/*.log
-            output/*.txt
-          if-no-files-found: ignore
-, 'AppVersion=22.2'
+          $iss = $iss -replace '(?m)^AppVersion=.*, 'AppVersion=22.2'
           Set-Content installer.iss $iss -Encoding utf8
 
       - name: Check Python syntax
