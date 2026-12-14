@@ -1,0 +1,110 @@
+"""Standalone Tk panel for v25 backend integration preview."""
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+import threading
+import subprocess
+from pathlib import Path
+from .auto_clip import detect
+from .render_engine import export_command
+
+def open_panel(parent=None, ffmpeg="ffmpeg"):
+    win=tk.Toplevel(parent) if parent else tk.Tk()
+    win.title("VISION FX 25 — Auto Clipe / Render")
+    win.geometry("800x480")
+    source=tk.StringVar(master=win)
+    status=tk.StringVar(master=win,value="Selecione um vídeo")
+    device=tk.StringVar(master=win,value="auto")
+    codec=tk.StringVar(master=win,value="hevc")
+    width=tk.StringVar(master=win,value="3840")
+    height=tk.StringVar(master=win,value="2160")
+    fps=tk.StringVar(master=win,value="120")
+    bitrate=tk.StringVar(master=win,value="80")
+    depth=tk.StringVar(master=win,value="10")
+    ranges=[]
+    busy=False
+    def choose():
+        p=filedialog.askopenfilename(parent=win)
+        if p:
+            source.set(p)
+            ranges.clear()
+            refresh()
+    def refresh():
+        listing.delete(0,tk.END)
+        for a,b in ranges:
+            listing.insert(tk.END,f"{a:.3f}s — {b:.3f}s")
+    def run_task(task,done):
+        nonlocal busy
+        if busy: return
+        busy=True
+        status.set("Processando...")
+        def finish(value,error):
+            nonlocal busy
+            busy=False
+            if error:
+                status.set("Falha")
+                messagebox.showerror("VISION FX",error,parent=win)
+            else:
+                done(value)
+        def worker():
+            try:
+                value=task()
+                win.after(0,lambda:finish(value,None))
+            except Exception as exc:
+                error=str(exc)
+                win.after(0,lambda:finish(None,error))
+        threading.Thread(target=worker,daemon=True).start()
+    def analyze():
+        p=source.get()
+        if not p: return
+        def done(value):
+            ranges[:]=value
+            refresh()
+            status.set(f"{len(value)} clipes encontrados")
+        run_task(lambda:detect(ffmpeg,p),done)
+    def remove():
+        for i in reversed(listing.curselection()):
+            del ranges[i]
+        refresh()
+    def export():
+        p=source.get()
+        if not p: return
+        selected=listing.curselection()
+        if not selected:
+            messagebox.showinfo("VISION FX","Selecione um clipe para exportar.",parent=win)
+            return
+        a,b=ranges[selected[0]]
+        target=filedialog.asksaveasfilename(parent=win,defaultextension=".mp4",filetypes=[("MP4","*.mp4"),("MKV","*.mkv"),("MOV","*.mov"),("WebM","*.webm")])
+        if not target: return
+        try:
+            settings=dict(width=int(width.get()),height=int(height.get()),fps=float(fps.get()),bitrate=float(bitrate.get()),depth=int(depth.get()))
+        except ValueError:
+            messagebox.showerror("VISION FX","Configuração numérica inválida",parent=win)
+            return
+        c,d=codec.get(),device.get()
+        def task():
+            cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
+            i=cmd.index("-i")
+            cmd[i:i]=["-ss",str(a)]
+            cmd[-1:-1]=["-t",str(b-a)]
+            subprocess.run(cmd,check=True,capture_output=True)
+            return encoder
+        run_task(task,lambda e:status.set("Exportado com "+e))
+    ttk.Button(win,text="Abrir vídeo",command=choose).pack(anchor="w")
+    ttk.Label(win,textvariable=source).pack(fill="x")
+    ttk.Button(win,text="Auto Clipe FPS",command=analyze).pack(anchor="w")
+    listing=tk.Listbox(win,selectmode=tk.EXTENDED)
+    listing.pack(fill="both",expand=True)
+    ttk.Button(win,text="Excluir clipes selecionados",command=remove).pack(anchor="w")
+    row=ttk.Frame(win);row.pack(fill="x")
+    for label,var,values in [("GPU",device,["auto","amf","nvenc","cpu"]),("Codec",codec,["hevc","h264","av1","vp9"])]:
+        ttk.Label(row,text=label).pack(side="left")
+        ttk.Combobox(row,textvariable=var,values=values,state="readonly",width=9).pack(side="left")
+    for label,var in [("Largura",width),("Altura",height),("FPS",fps),("Mbps",bitrate),("Bits",depth)]:
+        ttk.Label(row,text=label).pack(side="left")
+        ttk.Entry(row,textvariable=var,width=5).pack(side="left")
+    ttk.Button(win,text="Exportar clipe selecionado",command=export).pack(anchor="w")
+    ttk.Label(win,textvariable=status).pack(fill="x")
+    return win
+
+if __name__=="__main__":
+    open_panel().mainloop()
