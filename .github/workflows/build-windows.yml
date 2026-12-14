@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'VISION_FX_Studio_22_Pessoal.zip'
+      - 'VISION_FX_Studio_22.1.zip'
       - '.github/workflows/build-windows.yml'
 
 permissions:
@@ -27,8 +27,8 @@ jobs:
       - name: Extract VISION FX Studio source
         shell: pwsh
         run: |
-          $archive = Join-Path $PWD 'VISION_FX_Studio_22_Pessoal.zip'
-          if (!(Test-Path $archive)) { throw 'Arquivo VISION_FX_Studio_22_Pessoal.zip ausente. Faça upload na raiz do repositorio.' }
+          $archive = Join-Path $PWD 'VISION_FX_Studio_22.1.zip'
+          if (!(Test-Path $archive)) { throw 'Arquivo VISION_FX_Studio_22.1.zip ausente. Faça upload na raiz do repositorio.' }
           Expand-Archive -LiteralPath $archive -DestinationPath $PWD -Force
           foreach ($required in @('main.py','requirements.txt','build_windows.ps1','installer.iss','assets/vision.ico')) {
             if (!(Test-Path $required)) { throw "Arquivo obrigatório ausente no ZIP: $required" }
@@ -64,14 +64,21 @@ jobs:
         shell: pwsh
         run: .\test_portable.ps1
 
+      - name: Rename validated packages
+        shell: pwsh
+        run: |
+          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.1_Setup.exe
+          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.1_Portable.zip
+          Get-FileHash output/VISION_FX_Studio_22.1_Setup.exe,output/VISION_FX_Studio_22.1_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
+
       - name: Upload Windows installer and portable package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: VISION-FX-Studio-22-Windows
+          name: VISION-FX-Studio-22.1-Windows
           path: |
-            output/VISION_FX_Studio_22_Setup.exe
-            output/VISION_FX_Studio_22_Portable.zip
+            output/VISION_FX_Studio_22.1_Setup.exe
+            output/VISION_FX_Studio_22.1_Portable.zip
             output/SHA256.txt
             output/validation.txt
           if-no-files-found: error
