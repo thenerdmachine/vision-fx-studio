@@ -178,6 +178,12 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
                 embedded.seek.set(max(0,frame/timeline.fps*embedded.fps))
                 embedded.scrub()
     timeline.canvas.bind("<ButtonRelease-1>",seek_selection,add="+")
+    def sync_playhead():
+        if embedded.cap:
+            frame=max(0,embedded.cap.get(1)-1)
+            timeline.set_playhead(source.get(),round(frame/embedded.fps*timeline.fps))
+        win.after(100,sync_playhead)
+    sync_playhead()
     ttk.Label(win,text="Selecione e arraste na timeline; use Manter seleção para cortar.").pack(anchor="w")
     row=ttk.Frame(win);row.pack(fill="x")
     for label,var,values in [("GPU",device,["auto","amf","nvenc","cpu"]),("Codec",codec,["hevc","h264","av1","vp9"])]:
