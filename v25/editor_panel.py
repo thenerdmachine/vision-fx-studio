@@ -5,12 +5,14 @@ import threading
 import subprocess
 from pathlib import Path
 from .auto_clip import detect
+from .timeline_view import TimelineView
+from .timeline_model import Timeline
 from .render_engine import export_command
 
 def open_panel(parent=None, ffmpeg="ffmpeg"):
     win=tk.Toplevel(parent) if parent else tk.Tk()
     win.title("VISION FX 25 — Auto Clipe / Render")
-    win.geometry("800x480")
+    win.geometry("1050x680")
     source=tk.StringVar(master=win)
     status=tk.StringVar(master=win,value="Selecione um vídeo")
     device=tk.StringVar(master=win,value="auto")
@@ -24,7 +26,11 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     busy=False
     def choose():
         p=filedialog.askopenfilename(parent=win)
-        if p:
+        if p and not busy:
+            timeline.model=Timeline()
+            timeline.selected=None
+            timeline.range=None
+            timeline.draw()
             source.set(p)
             ranges.clear()
             refresh()
@@ -55,9 +61,19 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         threading.Thread(target=worker,daemon=True).start()
     def analyze():
         p=source.get()
-        if not p: return
+        if not p or busy: return
         def done(value):
             ranges[:]=value
+            timeline.model=Timeline()
+            position=0
+            for a,b in value:
+                first,last=round(a*timeline.fps),round(b*timeline.fps)
+                if last>first:
+                    timeline.model.add(p,first,last,position)
+                    position+=last-first
+            timeline.selected=None
+            timeline.range=None
+            timeline.draw()
             refresh()
             status.set(f"{len(value)} clipes encontrados")
         run_task(lambda:detect(ffmpeg,p),done)
@@ -68,11 +84,12 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     def export():
         p=source.get()
         if not p: return
-        selected=listing.curselection()
-        if not selected:
+        clip=next((c for c in timeline.model.clips if c.uid==timeline.selected),None)
+        if not clip:
             messagebox.showinfo("VISION FX","Selecione um clipe para exportar.",parent=win)
             return
-        a,b=ranges[selected[0]]
+        p=clip.source
+        a,b=clip.start/timeline.fps,clip.end/timeline.fps
         target=filedialog.asksaveasfilename(parent=win,defaultextension=".mp4",filetypes=[("MP4","*.mp4"),("MKV","*.mkv"),("MOV","*.mov"),("WebM","*.webm")])
         if not target: return
         try:
@@ -93,8 +110,11 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Label(win,textvariable=source).pack(fill="x")
     ttk.Button(win,text="Auto Clipe FPS",command=analyze).pack(anchor="w")
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
-    listing.pack(fill="both",expand=True)
-    ttk.Button(win,text="Excluir clipes selecionados",command=remove).pack(anchor="w")
+    listing.pack_forget()
+    timeline=TimelineView(win,fps=120)
+    timeline.scale=.2
+    timeline.pack(fill="both",expand=True)
+    ttk.Label(win,text="Selecione e arraste na timeline; use Manter seleção para cortar.").pack(anchor="w")
     row=ttk.Frame(win);row.pack(fill="x")
     for label,var,values in [("GPU",device,["auto","amf","nvenc","cpu"]),("Codec",codec,["hevc","h264","av1","vp9"])]:
         ttk.Label(row,text=label).pack(side="left")
