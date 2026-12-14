@@ -22,6 +22,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     fps=tk.StringVar(master=win,value="120")
     bitrate=tk.StringVar(master=win,value="80")
     depth=tk.StringVar(master=win,value="10")
+    player=None
     ranges=[]
     busy=False
     def choose():
@@ -34,6 +35,22 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             source.set(p)
             ranges.clear()
             refresh()
+    def preview():
+        nonlocal player
+        p=source.get()
+        if not p:return
+        if player and player.poll() is None:player.terminate()
+        clip=next((c for c in timeline.model.clips if c.uid==timeline.selected),None)
+        args=["ffplay","-autoexit","-window_title","VISION FX Preview"]
+        if clip:args+=["-ss",str(clip.start/timeline.fps),"-t",str(clip.duration/timeline.fps)]
+        try:
+            player=subprocess.Popen(args+[p])
+        except OSError as exc:
+            messagebox.showerror("Preview",str(exc),parent=win)
+    def close():
+        if player and player.poll() is None:player.terminate()
+        win.destroy()
+    win.protocol("WM_DELETE_WINDOW",close)
     def refresh():
         listing.delete(0,tk.END)
         for a,b in ranges:
@@ -109,6 +126,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Button(win,text="Abrir vídeo",command=choose).pack(anchor="w")
     ttk.Label(win,textvariable=source).pack(fill="x")
     ttk.Button(win,text="Auto Clipe FPS",command=analyze).pack(anchor="w")
+    ttk.Button(win,text="Reproduzir vídeo / clipe",command=preview).pack(anchor="w")
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
     listing.pack_forget()
     timeline=TimelineView(win,fps=120)
