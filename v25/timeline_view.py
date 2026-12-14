@@ -13,6 +13,9 @@ class TimelineView(tk.Frame):
         self.range=None
         self.playhead=None
         self.thumbnails={}
+        self.waveforms={}
+        self.pending_waveforms=set()
+        self.ffmpeg='ffmpeg'
         self.canvas=tk.Canvas(self,bg="#171b22",height=220,highlightthickness=0)
         self.canvas.pack(fill="both",expand=True)
         self.canvas.bind("<Button-1>",self.press)
@@ -54,6 +57,22 @@ class TimelineView(tk.Frame):
                 else:self.thumbnails[key]=None
             finally:cap.release()
         return self.thumbnails[key]
+    def request_waveform(self,clip):
+        key=(clip.source,clip.start,clip.end)
+        if key in self.waveforms or key in self.pending_waveforms:return
+        self.pending_waveforms.add(key)
+        import threading
+        from .waveform import peaks
+        def finish(values):
+            self.pending_waveforms.discard(key)
+            self.waveforms[key]=values
+            self.draw()
+        def worker():
+            try:values=peaks(self.ffmpeg,clip.source,clip.start/self.fps,clip.duration/self.fps)
+            except Exception:values=[]
+            try:self.after(0,lambda:finish(values))
+            except (RuntimeError,tk.TclError):pass
+        threading.Thread(target=worker,daemon=True).start()
     def draw(self):
         c=self.canvas
         c.delete("all")
@@ -64,6 +83,14 @@ class TimelineView(tk.Frame):
             if clip.duration*self.scale>=65:
                 thumb=self.thumbnail(clip)
                 if thumb:c.create_image(x+3,y+3,image=thumb,anchor="nw")
+            key=(clip.source,clip.start,clip.end)
+            self.request_waveform(clip)
+            values=self.waveforms.get(key,[])
+            if values:
+                for i,v in enumerate(values):
+                    px=x+i*clip.duration*self.scale/len(values)
+                    if px>c.winfo_width():break
+                    c.create_line(px,y+29-v*6,px,y+29+v*6,fill="#a8e6cf")
             c.create_text(x+(65 if clip.duration*self.scale>=100 else 5),y+18,text=clip.source.rsplit("/",1)[-1].rsplit(chr(92),1)[-1],anchor="w",fill="white")
         if self.range and self.selected:
             clip=next((x for x in self.model.clips if x.uid==self.selected),None)
