@@ -7,6 +7,7 @@ from pathlib import Path
 from .auto_clip import detect
 from .timeline_view import TimelineView
 from .timeline_model import Timeline
+from .preview_widget import Preview
 from .render_engine import export_command
 
 def open_panel(parent=None, ffmpeg="ffmpeg"):
@@ -33,6 +34,13 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             timeline.range=None
             timeline.draw()
             source.set(p)
+            try:
+                embedded.load(p)
+                total=round(embedded.cap.get(7)/embedded.fps*timeline.fps)
+                if total>0: timeline.model.add(p,0,total)
+                timeline.draw()
+            except ValueError as exc:
+                messagebox.showerror('Preview',str(exc),parent=win)
             ranges.clear()
             refresh()
     def preview():
@@ -123,15 +131,30 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             subprocess.run(cmd,check=True,capture_output=True)
             return encoder
         run_task(task,lambda e:status.set("Exportado com "+e))
-    ttk.Button(win,text="Abrir vídeo",command=choose).pack(anchor="w")
+    top=ttk.Frame(win)
+    top.pack(fill="both",expand=True)
+    tools=ttk.Frame(top)
+    tools.pack(side="left",fill="y",padx=8)
+    embedded=Preview(top)
+    embedded.pack(side="right",fill="both",expand=True)
+    ttk.Button(tools,text="Abrir vídeo",command=choose).pack(fill="x")
     ttk.Label(win,textvariable=source).pack(fill="x")
-    ttk.Button(win,text="Auto Clipe FPS",command=analyze).pack(anchor="w")
-    ttk.Button(win,text="Reproduzir vídeo / clipe",command=preview).pack(anchor="w")
+    ttk.Button(tools,text="Auto Clipe FPS",command=analyze).pack(fill="x")
+    ttk.Button(tools,text="Reproduzir com áudio (externo)",command=preview).pack(fill="x")
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
     listing.pack_forget()
     timeline=TimelineView(win,fps=120)
     timeline.scale=.2
     timeline.pack(fill="both",expand=True)
+    def seek_selection(event):
+        if embedded.cap and timeline.selected:
+            clip=next((c for c in timeline.model.clips if c.uid==timeline.selected),None)
+            if clip:
+                frame=clip.start+timeline.frame_at(event.x)-clip.position
+                embedded.pause()
+                embedded.seek.set(max(0,frame/timeline.fps*embedded.fps))
+                embedded.scrub()
+    timeline.canvas.bind("<ButtonRelease-1>",seek_selection,add="+")
     ttk.Label(win,text="Selecione e arraste na timeline; use Manter seleção para cortar.").pack(anchor="w")
     row=ttk.Frame(win);row.pack(fill="x")
     for label,var,values in [("GPU",device,["auto","amf","nvenc","cpu"]),("Codec",codec,["hevc","h264","av1","vp9"])]:
