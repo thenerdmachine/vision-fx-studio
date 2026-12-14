@@ -123,8 +123,13 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             messagebox.showerror("VISION FX","Configuração numérica inválida",parent=win)
             return
         c,d=codec.get(),device.get()
+        effect=embedded.effect
         def task():
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
+            filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
+            if effect in filters:
+                i=cmd.index("-vf")
+                cmd[i+1]=filters[effect]+","+cmd[i+1]
             i=cmd.index("-i")
             cmd[i:i]=["-ss",str(a)]
             cmd[-1:-1]=["-t",str(b-a)]
@@ -140,6 +145,9 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Button(tools,text="Abrir vídeo",command=choose).pack(fill="x")
     ttk.Label(win,textvariable=source).pack(fill="x")
     ttk.Button(tools,text="Auto Clipe FPS",command=analyze).pack(fill="x")
+    ttk.Label(tools,text="EFEITOS VISUAIS").pack(pady=(12,4))
+    for label,effect in [("Original","original"),("Preto e branco","gray"),("Contraste","contrast"),("Brilho","bright")]:
+        ttk.Button(tools,text=label,command=lambda e=effect:embedded.set_effect(e)).pack(fill="x")
     ttk.Button(tools,text="Reproduzir com áudio (externo)",command=preview).pack(fill="x")
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
     listing.pack_forget()
