@@ -11,6 +11,8 @@ class TimelineView(tk.Frame):
         self.selected=None
         self.anchor=None
         self.range=None
+        self.playhead=None
+        self.thumbnails={}
         self.canvas=tk.Canvas(self,bg="#171b22",height=220,highlightthickness=0)
         self.canvas.pack(fill="both",expand=True)
         self.canvas.bind("<Button-1>",self.press)
@@ -26,6 +28,32 @@ class TimelineView(tk.Frame):
         self.time.pack(side="right")
     def frame_at(self,x):
         return max(0,round((x-80)/self.scale))
+    def set_playhead(self,source,frame):
+        clip=next((c for c in self.model.clips if c.source==source and c.start<=frame<c.end),None)
+        self.playhead=clip.position+frame-clip.start if clip else None
+        self.canvas.delete("playhead")
+        self.draw_playhead()
+    def draw_playhead(self):
+        if self.playhead is not None:
+            x=80+self.playhead*self.scale
+            self.canvas.create_line(x,0,x,self.canvas.winfo_height(),fill="#ff6262",width=2,tags="playhead")
+    def thumbnail(self,clip):
+        key=(clip.source,clip.start)
+        if key not in self.thumbnails:
+            import cv2
+            from PIL import Image,ImageTk
+            cap=cv2.VideoCapture(clip.source)
+            try:
+                fps=cap.get(cv2.CAP_PROP_FPS) or 30
+                cap.set(cv2.CAP_PROP_POS_FRAMES,round(clip.start/self.fps*fps))
+                ok,frame=cap.read()
+                if ok:
+                    im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
+                    im.thumbnail((56,30))
+                    self.thumbnails[key]=ImageTk.PhotoImage(im)
+                else:self.thumbnails[key]=None
+            finally:cap.release()
+        return self.thumbnails[key]
     def draw(self):
         c=self.canvas
         c.delete("all")
@@ -33,7 +61,10 @@ class TimelineView(tk.Frame):
             x=80+clip.position*self.scale
             y=30+clip.track*42
             c.create_rectangle(x,y,x+clip.duration*self.scale,y+36,fill="#477e9f" if clip.uid!=self.selected else "#29956e",outline="#9ab4c4")
-            c.create_text(x+5,y+18,text=clip.source.rsplit("/",1)[-1].rsplit(chr(92),1)[-1],anchor="w",fill="white")
+            if clip.duration*self.scale>=65:
+                thumb=self.thumbnail(clip)
+                if thumb:c.create_image(x+3,y+3,image=thumb,anchor="nw")
+            c.create_text(x+(65 if clip.duration*self.scale>=100 else 5),y+18,text=clip.source.rsplit("/",1)[-1].rsplit(chr(92),1)[-1],anchor="w",fill="white")
         if self.range and self.selected:
             clip=next((x for x in self.model.clips if x.uid==self.selected),None)
             if clip:
@@ -43,6 +74,7 @@ class TimelineView(tk.Frame):
         for f in range(0,max(1,self.frame_at(c.winfo_width())),step):
             x=80+f*self.scale
             c.create_text(x,12,text=f"{f/self.fps:.1f}s",fill="#cbd3de")
+        self.draw_playhead()
     def press(self,e):
         self.canvas.focus_set()
         f=self.frame_at(e.x);track=(e.y-30)//42
