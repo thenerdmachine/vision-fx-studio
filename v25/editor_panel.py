@@ -25,6 +25,8 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     bitrate=tk.StringVar(master=win,value="80")
     depth=tk.StringVar(master=win,value="10")
     player=None
+    transition=tk.StringVar(master=win,value='0')
+    intermediate=tk.StringVar(master=win,value='lossless')
     ranges=[]
     busy=False
     def choose():
@@ -126,6 +128,13 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             messagebox.showerror("VISION FX","Configuração numérica inválida",parent=win)
             return
         c,d=codec.get(),device.get()
+        try:
+            fade=float(transition.get())
+            if not 0<=fade<=5:raise ValueError()
+        except ValueError:
+            messagebox.showerror('VISION FX','Transição deve estar entre 0 e 5 segundos',parent=win)
+            return
+        mode=intermediate.get()
         effect=embedded.effect
         brightness,contrast,saturation=embedded.adjustments
         def task():
@@ -135,7 +144,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
                     filters.append(f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation}")
                 basic={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
                 if effect in basic:filters.append(basic[effect])
-                return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,**settings)
+                return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,transition=fade,intermediate=mode,**settings)
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
             filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
             if effect in filters:
@@ -203,6 +212,12 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         ttk.Label(row,text=label).pack(side="left")
         ttk.Entry(row,textvariable=var,width=5).pack(side="left")
     ttk.Button(win,text="Exportar clipe selecionado",command=export).pack(anchor="w")
+    options=ttk.Frame(win)
+    options.pack(fill="x")
+    ttk.Label(options,text="Fade (segundos)").pack(side="left")
+    ttk.Entry(options,textvariable=transition,width=5).pack(side="left")
+    ttk.Label(options,text="Intermediário").pack(side="left")
+    ttk.Combobox(options,textvariable=intermediate,values=["lossless","compact"],state="readonly",width=12).pack(side="left")
     ttk.Button(win,text="Exportar timeline completa",command=lambda:export(True)).pack(anchor="w")
     ttk.Label(win,textvariable=status).pack(fill="x")
     return win
