@@ -2,12 +2,19 @@
 import tkinter as tk
 from tkinter import ttk
 import time
+import subprocess
+import os
+from pathlib import Path
 import cv2
 from PIL import Image, ImageTk
 
 class Preview(ttk.Frame):
-    def __init__(self,parent):
+    def __init__(self,parent,ffmpeg='ffmpeg'):
         super().__init__(parent)
+        self.ffplay=str(Path(ffmpeg).with_name('ffplay.exe' if os.name=='nt' else 'ffplay'))
+        self.audio=None
+        self.path=None
+        self.audio_enabled=tk.BooleanVar(master=self,value=True)
         self.effect='original'
         self.adjustments=(0.0,1.0,1.0)
         self.cap=None
@@ -22,10 +29,12 @@ class Preview(ttk.Frame):
         self.seek.pack(fill="x")
         self.seek.bind("<ButtonRelease-1>",self.scrub)
         ttk.Button(self,text="Reproduzir / Pausar",command=self.toggle).pack()
+        ttk.Checkbutton(self,text="Áudio no preview",variable=self.audio_enabled,command=self.restart_audio).pack()
         self.bind("<Destroy>",self.cleanup,add="+")
     def load(self,path):
         self.pause()
         if self.cap:self.cap.release()
+        self.path=str(path)
         self.cap=cv2.VideoCapture(str(path))
         if not self.cap.isOpened():
             self.cap.release();self.cap=None
@@ -70,24 +79,35 @@ class Preview(ttk.Frame):
         if self.cap and not self.playing:
             self.cap.set(cv2.CAP_PROP_POS_FRAMES,max(0,self.cap.get(cv2.CAP_PROP_POS_FRAMES)-1))
             self.show()
+    def stop_audio(self):
+        if self.audio and self.audio.poll() is None:self.audio.terminate()
+        self.audio=None
+    def restart_audio(self):
+        self.stop_audio()
+        if self.playing and self.audio_enabled.get() and self.path:
+            try:
+                self.audio=subprocess.Popen([self.ffplay,'-nodisp','-autoexit','-loglevel','error','-ss',str(self.seek.get()/self.fps),'-vn',self.path],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            except OSError:self.audio_enabled.set(False)
     def scrub(self,event=None):
         if self.cap:
             self.cap.set(cv2.CAP_PROP_POS_FRAMES,int(self.seek.get()))
             self.show()
+            self.restart_audio()
     def tick(self):
         self.job=None
         if not self.playing:return
         start=time.monotonic()
         if not self.show():
-            self.playing=False;return
+            self.pause();return
         delay=max(1,round(1000*(1/self.fps-(time.monotonic()-start))))
         self.job=self.after(delay,self.tick)
     def pause(self):
+        self.stop_audio()
         self.playing=False
         if self.job is not None:self.after_cancel(self.job);self.job=None
     def toggle(self):
         if self.playing:self.pause()
-        elif self.cap:self.playing=True;self.tick()
+        elif self.cap:self.playing=True;self.restart_audio();self.tick()
     def cleanup(self,event):
         if event.widget is self:
             self.pause()
