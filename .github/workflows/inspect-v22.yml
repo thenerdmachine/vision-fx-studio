@@ -1,0 +1,31 @@
+name: Inspect original VISION FX 22.2
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/inspect-v22.yml'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect original source
+        run: |
+          mkdir original22
+          unzip -q VISION_FX_Studio_22.2.zip -d original22
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          for p in sorted(Path('original22').glob('*.py')):
+              print('\nMODULE',p.name)
+              t=ast.parse(p.read_text(encoding='utf-8-sig'))
+              for n in ast.walk(t):
+                  if isinstance(n,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
+                      print(n.lineno,n.name)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Original-22.2-source
+          path: original22/
