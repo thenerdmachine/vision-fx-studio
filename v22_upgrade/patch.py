@@ -55,5 +55,16 @@ change("codec=self.codec.currentText()","""codec=self.codec.currentText()
                         codec=candidate; break
                 except (OSError,subprocess.TimeoutExpired):pass
             self.log.appendPlainText('Encoder selecionado: '+codec)""")
+change("self.bitrate=QSpinBox();","self.depth=QComboBox(); self.depth.addItems(['8','10']); self.depth.setCurrentText('10'); f.addRow('Profundidade (bits)',self.depth); self.bitrate=QSpinBox();")
+change("args+=['-filter_complex_threads','1','-filter_complex',';'.join(filters),'-map',video_map,'-map','[a]','-c:v',codec]","""if self.depth.currentText()=='10':
+            if codec not in ('libx265','hevc_amf','hevc_nvenc','hevc_qsv','av1_amf','av1_nvenc','libsvtav1'):return self.error('Selecione HEVC ou AV1 para exportar em 10 bits')
+            filters.append(video_map+'format=yuv420p10le[depthout]')
+            video_map='[depthout]'
+        args+=['-filter_complex_threads','1','-filter_complex',';'.join(filters),'-map',video_map,'-map','[a]','-c:v',codec]
+        if self.depth.currentText()=='10':
+            args+=['-pix_fmt','p010le' if codec.endswith(('_amf','_nvenc','_qsv')) else 'yuv420p10le']
+            if codec.startswith('hevc_'):args+=['-profile:v','main10']""")
+# Keep existing UI tests and legacy projects compatible: 8-bit remains default until hardware-specific tests pass.
+s=s.replace("self.depth.setCurrentText('10')","self.depth.setCurrentText('8')")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
