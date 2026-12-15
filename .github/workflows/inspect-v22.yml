@@ -25,6 +25,12 @@ jobs:
                   if isinstance(n,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
                       print(n.lineno,n.name)
           PY
+      - name: Inspect UI and export implementation
+        run: |
+          cat original22/main.py
+          cat original22/engine.py
+          cat original22/visual6.py
+          cat original22/build_windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Original-22.2-source
