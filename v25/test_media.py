@@ -28,6 +28,6 @@ class MediaTests(unittest.TestCase):
                 self.assertGreater(target.stat().st_size,0)
                 subprocess.run([ff,"-v","error","-xerror","-i",str(target),"-f","null","-"],check=True)
             target=p/"overlay.mp4"
-            export_overlay(ff,source,source,target,image=False,width=64,codec="h264",device="cpu",**config)
+            export_overlay(ff,source,source,target,image=False,overlay_width=64,codec="h264",device="cpu",**config)
             self.assertGreater(target.stat().st_size,0)
             subprocess.run([ff,"-v","error","-xerror","-i",str(target),"-f","null","-"],check=True)
