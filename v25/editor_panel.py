@@ -16,7 +16,7 @@ from .layers import Layer
 
 def open_panel(parent=None, ffmpeg="ffmpeg"):
     win=tk.Toplevel(parent) if parent else tk.Tk()
-    win.title("VISION FX 25 — Auto Clipe / Render")
+    win.title("VISION FX 25 Ultimate — Auto Clipe / Render")
     win.geometry("1050x680")
     source=tk.StringVar(master=win)
     status=tk.StringVar(master=win,value="Selecione um vídeo")
@@ -263,6 +263,24 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     for label,var,values in [("GPU",device,["auto","amf","nvenc","cpu"]),("Codec",codec,["hevc","h264","av1","vp9"])]:
         ttk.Label(row,text=label).pack(side="left")
         ttk.Combobox(row,textvariable=var,values=values,state="readonly",width=9).pack(side="left")
+    resolution_row=ttk.Frame(win)
+    resolution_row.pack(fill="x",before=row)
+    resolutions={"480p SD":(854,480),"720p HD":(1280,720),"1080p Full HD":(1920,1080),"1440p QHD / 2K":(2560,1440),"2K DCI":(2048,1080),"4K UHD":(3840,2160),"4K DCI":(4096,2160),"5K":(5120,2880),"8K UHD":(7680,4320),"Vertical 1080p":(1080,1920),"Personalizada":None}
+    resolution=tk.StringVar(master=win,value="4K UHD")
+    ttk.Label(resolution_row,text="Resolução de renderização").pack(side="left")
+    picker=ttk.Combobox(resolution_row,textvariable=resolution,values=list(resolutions),state="readonly",width=23)
+    picker.pack(side="left",padx=6)
+    def select_resolution(event=None):
+        size=resolutions[resolution.get()]
+        if size:
+            width.set(str(size[0]))
+            height.set(str(size[1]))
+    picker.bind("<<ComboboxSelected>>",select_resolution)
+    def sync_resolution(*args):
+        size=(width.get(),height.get())
+        resolution.set(next((name for name,dims in resolutions.items() if dims and tuple(map(str,dims))==size),"Personalizada"))
+    width.trace_add("write",sync_resolution)
+    height.trace_add("write",sync_resolution)
     for label,var in [("Largura",width),("Altura",height),("FPS",fps),("Mbps",bitrate),("Bits",depth)]:
         ttk.Label(row,text=label).pack(side="left")
         ttk.Entry(row,textvariable=var,width=5).pack(side="left")
