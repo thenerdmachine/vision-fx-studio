@@ -106,6 +106,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         p,c,d=source.get(),codec.get(),device.get()
         run_task(lambda:export_overlay(ffmpeg,p,path,target,x=x,y=y,overlay_width=w,opacity=opacity,image=Path(path).suffix.lower() in (".png",".jpg",".jpeg"),codec=c,device=d,**settings),lambda e:status.set("Camada exportada com "+e))
     def close():
+        embedded.pause()
         if player and player.poll() is None:player.terminate()
         win.destroy()
     win.protocol("WM_DELETE_WINDOW",close)
@@ -211,7 +212,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     top.pack(fill="both",expand=True)
     tools=ttk.Frame(top)
     tools.pack(side="left",fill="y",padx=8)
-    embedded=Preview(top)
+    embedded=Preview(top,ffmpeg=ffmpeg)
     embedded.pack(side="right",fill="both",expand=True)
     ttk.Button(tools,text="Abrir vídeo",command=choose).pack(fill="x")
     ttk.Label(win,textvariable=source).pack(fill="x")
