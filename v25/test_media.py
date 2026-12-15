@@ -7,6 +7,7 @@ from .timeline_model import Timeline
 from .sequence_export import export_sequence
 from .overlay_export import export_overlay
 from .waveform import peaks
+from .layers import Layer
 
 class MediaTests(unittest.TestCase):
     def test_media_pipeline(self):
@@ -30,4 +31,10 @@ class MediaTests(unittest.TestCase):
             target=p/"overlay.mp4"
             export_overlay(ff,source,source,target,image=False,overlay_width=64,codec="h264",device="cpu",**config)
             self.assertGreater(target.stat().st_size,0)
+            subprocess.run([ff,"-v","error","-xerror","-i",str(target),"-f","null","-"],check=True)
+
+            target=p/"animated_layers.mp4"
+            layers=[Layer(str(source),0,.8,0,0,48,.8,False,60,20),Layer(str(source),.2,.9,80,40,32,1,False)]
+            self.assertEqual(layers[0].position_at(.4),(30,10))
+            export_sequence(ff,timeline.clips,24,target,codec="h264",device="cpu",layers=layers,**config)
             subprocess.run([ff,"-v","error","-xerror","-i",str(target),"-f","null","-"],check=True)
