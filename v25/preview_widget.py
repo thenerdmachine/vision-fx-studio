@@ -92,7 +92,8 @@ class Preview(ttk.Frame):
                     h=max(1,round(layer.width*src.height/src.width*sy))
                     overlay=src.resize((w,h))
                     overlay.putalpha(overlay.getchannel("A").point(lambda a:round(a*layer.opacity)))
-                    x,y=round(layer.x*sx),round(layer.y*sy)
+                    lx,ly=layer.position_at(index/self.fps)
+                    x,y=round(lx*sx),round(ly*sy)
                     im.paste(overlay,(x,y),overlay)
                     self.layer_boxes.append((i,x,y,w,h))
                 except (OSError,ValueError):continue
