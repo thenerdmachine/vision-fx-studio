@@ -5,6 +5,8 @@ import threading
 import subprocess
 from pathlib import Path
 from .auto_clip import detect
+from .overlay_export import export_overlay
+from tkinter import simpledialog
 from .sequence_export import export_sequence
 from .timeline_view import TimelineView
 from .timeline_model import Timeline
@@ -58,6 +60,26 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             player=subprocess.Popen(args+[p])
         except OSError as exc:
             messagebox.showerror("Preview",str(exc),parent=win)
+    def overlay_dialog():
+        if busy or not source.get():return
+        path=filedialog.askopenfilename(parent=win,filetypes=[("Imagens e vídeos","*.png *.jpg *.jpeg *.mp4 *.mov *.webm")])
+        if not path:return
+        x=simpledialog.askinteger("Camada","Posição X em pixels",initialvalue=20,parent=win)
+        if x is None:return
+        y=simpledialog.askinteger("Camada","Posição Y em pixels",initialvalue=20,parent=win)
+        if y is None:return
+        w=simpledialog.askinteger("Camada","Largura em pixels",initialvalue=320,minvalue=2,parent=win)
+        if w is None:return
+        opacity=simpledialog.askfloat("Camada","Opacidade (0 a 1)",initialvalue=1,minvalue=0,maxvalue=1,parent=win)
+        if opacity is None:return
+        target=filedialog.asksaveasfilename(parent=win,defaultextension=".mp4")
+        if not target:return
+        try:
+            settings=dict(width=int(width.get()),height=int(height.get()),fps=float(fps.get()),bitrate=float(bitrate.get()),depth=int(depth.get()))
+        except ValueError:
+            messagebox.showerror("VISION FX","Configuração inválida",parent=win);return
+        p,c,d=source.get(),codec.get(),device.get()
+        run_task(lambda:export_overlay(ffmpeg,p,path,target,x=x,y=y,width=w,opacity=opacity,image=Path(path).suffix.lower() in (".png",".jpg",".jpeg"),codec=c,device=d,**settings),lambda e:status.set("Camada exportada com "+e))
     def close():
         if player and player.poll() is None:player.terminate()
         win.destroy()
@@ -168,6 +190,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Button(tools,text="Abrir vídeo",command=choose).pack(fill="x")
     ttk.Label(win,textvariable=source).pack(fill="x")
     ttk.Button(tools,text="Auto Clipe FPS",command=analyze).pack(fill="x")
+    ttk.Button(tools,text="Exportar com logo / PiP",command=overlay_dialog).pack(fill="x")
     ttk.Label(tools,text="EFEITOS VISUAIS").pack(pady=(12,4))
     for label,effect in [("Original","original"),("Preto e branco","gray"),("Contraste","contrast"),("Brilho","bright")]:
         ttk.Button(tools,text=label,command=lambda e=effect:embedded.set_effect(e)).pack(fill="x")
@@ -186,13 +209,14 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     listing=tk.Listbox(win,selectmode=tk.EXTENDED)
     listing.pack_forget()
     timeline=TimelineView(win,fps=120)
+    timeline.ffmpeg=ffmpeg
     timeline.scale=.2
     timeline.pack(fill="both",expand=True)
     def seek_selection(event):
         if embedded.cap and timeline.selected:
             clip=next((c for c in timeline.model.clips if c.uid==timeline.selected),None)
             if clip:
-                frame=clip.start+timeline.frame_at(event.x)-clip.position
+                frame=clip.start+max(0,min(clip.duration-1,timeline.frame_at(event.x)-clip.position))
                 embedded.pause()
                 embedded.seek.set(max(0,frame/timeline.fps*embedded.fps))
                 embedded.scrub()
