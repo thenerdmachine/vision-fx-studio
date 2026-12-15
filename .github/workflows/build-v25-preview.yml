@@ -24,6 +24,9 @@ jobs:
           if (!$bin) { throw "FFmpeg not found" }
           $play = Join-Path $bin.DirectoryName "ffplay.exe"
           if (!(Test-Path $play)) { throw "FFplay not found" }
+          $env:VISION_FFMPEG = $bin.FullName
+          python -m unittest v25.test_media -v
+          if ($LASTEXITCODE -ne 0) { throw "Media integration tests failed" }
           @'
           from v25.editor_panel import open_panel
           import os, sys
@@ -54,6 +57,18 @@ jobs:
           '@ | Set-Content setup_v25.iss -Encoding utf8
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup_v25.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+      - shell: pwsh
+        run: |
+          $setup = Resolve-Path dist/VISION_FX_Studio_25_Setup.exe
+          $dir = Join-Path $env:RUNNER_TEMP "vision-install-test"
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installation failed" }
+          $exe = Join-Path $dir "VISION_FX_Studio_25_Preview.exe"
+          if (!(Test-Path $exe)) { throw "Installed executable missing" }
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { throw "Application exited during startup" }
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
           name: VISION-FX-Studio-25-Preview-Windows
