@@ -119,7 +119,8 @@ change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,i
                 end_angle=max(-360,min(360,float(o.get('rotation_end',angle))))
                 if angle or end_angle:
                     span=max(.001,min(total,float(o['end']))-float(o['start']))
-                    p_rot=f'clip((t-{float(o[\'start\'])})/{span},0,1)'
+                    rotation_start=float(o['start'])
+                    p_rot=f'clip((t-{rotation_start})/{span},0,1)'
                     if o.get('easing')=='Suave':p_rot=f'({p_rot})*({p_rot})*(3-2*({p_rot}))'
                     rotation_expr=f'({angle}+({end_angle-angle})*({p_rot}))*PI/180'
                     for gi,g in enumerate(graph):
