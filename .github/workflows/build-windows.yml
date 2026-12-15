@@ -6,6 +6,7 @@ on:
     paths:
       - 'VISION_FX_Studio_22.2.zip'
       - '.github/workflows/build-windows.yml'
+      - 'v22_upgrade/**'
 
 permissions:
   contents: read
@@ -34,11 +35,14 @@ jobs:
             if (!(Test-Path $required)) { throw "Arquivo obrigatório ausente no ZIP: $required" }
           }
 
+      - name: Apply Ultimate improvements to original Qt editor
+        run: python v22_upgrade/patch.py
+
       - name: Set installer version
         shell: pwsh
         run: |
           $iss = Get-Content installer.iss -Raw
-          $iss = $iss -replace '(?m)^AppVersion=.*', 'AppVersion=22.2'
+          $iss = $iss -replace '(?m)^AppVersion=.*', 'AppVersion=22.3'
           Set-Content installer.iss $iss -Encoding utf8
 
       - name: Check Python syntax
@@ -74,18 +78,27 @@ jobs:
       - name: Rename validated packages
         shell: pwsh
         run: |
-          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.2_Setup.exe
-          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.2_Portable.zip
-          Get-FileHash output/VISION_FX_Studio_22.2_Setup.exe,output/VISION_FX_Studio_22.2_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
+          Rename-Item output/VISION_FX_Studio_22_Setup.exe VISION_FX_Studio_22.3_Setup.exe
+          Rename-Item output/VISION_FX_Studio_22_Portable.zip VISION_FX_Studio_22.3_Portable.zip
+          Get-FileHash output/VISION_FX_Studio_22.3_Setup.exe,output/VISION_FX_Studio_22.3_Portable.zip -Algorithm SHA256 | ForEach-Object { $_.Hash + '  ' + (Split-Path $_.Path -Leaf) } | Set-Content output/SHA256.txt -Encoding ascii
+
+      - name: Verify packages with Defender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (!(Get-MpComputerStatus).AntivirusEnabled) { throw "Defender unavailable" }
+          Update-MpSignature
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path output).Path
+          if (Get-MpThreatDetection) { throw "Threat detection requires review" }
 
       - name: Upload Windows installer and portable package
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: VISION-FX-Studio-22.2-Windows
+          name: VISION-FX-Studio-22.3-Ultimate-Windows
           path: |
-            output/VISION_FX_Studio_22.2_Setup.exe
-            output/VISION_FX_Studio_22.2_Portable.zip
+            output/VISION_FX_Studio_22.3_Setup.exe
+            output/VISION_FX_Studio_22.3_Portable.zip
             output/SHA256.txt
             output/validation.txt
           if-no-files-found: error
