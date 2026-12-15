@@ -4,7 +4,9 @@ import tempfile
 from pathlib import Path
 from .render_engine import export_command
 
-def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="auto", filters=(), **settings):
+def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="auto", filters=(), transition=0, intermediate="lossless", **settings):
+    if transition<0 or intermediate not in ("lossless","compact"):
+        raise ValueError("Invalid transition or intermediate mode")
     clips=sorted(clips,key=lambda c:c.position)
     if not clips or timeline_fps<=0:raise ValueError("Empty timeline or invalid FPS")
     if any(c.track!=0 for c in clips):raise ValueError("Only track zero is supported")
@@ -18,6 +20,14 @@ def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="a
             if duration<=0:raise ValueError("Invalid clip duration")
             part=root/f"part{i:05d}.mkv"
             cmd=[ffmpeg,"-nostdin","-v","error","-ss",str(c.start/timeline_fps),"-i",str(c.source),"-f","lavfi","-i","anullsrc=r=48000:cl=stereo","-t",str(duration),"-map","0:v:0","-map","0:a:0?","-map","1:a:0","-vf",f"scale={settings.get('width',3840)}:{settings.get('height',2160)}:force_original_aspect_ratio=decrease,pad={settings.get('width',3840)}:{settings.get('height',2160)}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={settings.get('fps',120)}","-c:v","ffv1","-pix_fmt","yuv420p10le","-c:a","pcm_s16le","-ar","48000","-ac","2",str(part)]
+            if transition:
+                fade=min(transition,duration/2)
+                j=cmd.index("-vf")+1
+                cmd[j]+=f",fade=t=in:st=0:d={fade},fade=t=out:st={duration-fade}:d={fade}"
+                cmd[-1:-1]=["-af",f"afade=t=in:st=0:d={fade},afade=t=out:st={duration-fade}:d={fade}"]
+            if intermediate=="compact":
+                j=cmd.index("-c:v")+1
+                cmd[j:j+1]=["libx265","-preset","fast","-crf","18"]
             # Select exactly one audio stream, falling back to silence.
             cmd[cmd.index("-map",cmd.index("-map")+1):cmd.index("-vf")]=["-map","0:a:0"]
             result=subprocess.run(cmd,capture_output=True)
