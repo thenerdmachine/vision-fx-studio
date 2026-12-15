@@ -281,7 +281,10 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         resolution.set(next((name for name,dims in resolutions.items() if dims and tuple(map(str,dims))==size),"Personalizada"))
     width.trace_add("write",sync_resolution)
     height.trace_add("write",sync_resolution)
-    for label,var in [("Largura",width),("Altura",height),("FPS",fps),("Mbps",bitrate),("Bits",depth)]:
+    for label,var,values in [("FPS",fps,["24","25","30","50","60","90","120","144","165","240"]),("Bits",depth,["8","10"])]:
+        ttk.Label(row,text=label).pack(side="left")
+        ttk.Combobox(row,textvariable=var,values=values,width=5,state="readonly" if label=="Bits" else "normal").pack(side="left")
+    for label,var in [("Largura",width),("Altura",height),("Mbps",bitrate)]:
         ttk.Label(row,text=label).pack(side="left")
         ttk.Entry(row,textvariable=var,width=5).pack(side="left")
     ttk.Button(win,text="Exportar clipe selecionado",command=export).pack(anchor="w")
