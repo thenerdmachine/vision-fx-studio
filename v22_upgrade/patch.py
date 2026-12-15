@@ -5,7 +5,9 @@ def change(a,b):
     global s
     if s.count(a)!=1: raise RuntimeError("Unexpected original source: "+a)
     s=s.replace(a,b)
-change("VISION FX Studio 22.2","VISION FX Studio 22.3 Ultimate")
+import re
+s,n=re.subn(r"self[.]setWindowTitle[(]['\"]VISION FX Studio[^'\"]*['\"][)]", "self.setWindowTitle('VISION FX Studio 22.3 Ultimate')",s,count=1)
+if n!=1: raise RuntimeError("Studio window title not found")
 change("['1280x720','1920x1080','2560x1440','3840x2160','1080x1920','7680x4320']); self.res.setCurrentIndex(1)","['854x480','1280x720','1920x1080','2048x1080','2560x1440','3840x2160','4096x2160','5120x2880','7680x4320','1080x1920']); self.res.setCurrentText('3840x2160'); self.res.setEditable(True)")
 change("['24','30','60','120']); f.addRow('FPS',self.fps)","['24','25','30','50','60','90','120','144','165','240']); self.fps.setCurrentText('120'); f.addRow('FPS',self.fps)")
 change("['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','h264_qsv']","['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','hevc_amf','av1_amf','av1_nvenc','libsvtav1','h264_qsv']")
