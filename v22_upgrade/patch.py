@@ -5,7 +5,7 @@ def change(a,b):
     global s
     if s.count(a)!=1: raise RuntimeError("Unexpected original source: "+a)
     s=s.replace(a,b)
-change("VISION FX Studio 22.2 — Timeline FX","VISION FX Studio 22.3 Ultimate — Timeline FX")
+change("VISION FX Studio 22.2","VISION FX Studio 22.3 Ultimate")
 change("['1280x720','1920x1080','2560x1440','3840x2160','1080x1920','7680x4320']); self.res.setCurrentIndex(1)","['854x480','1280x720','1920x1080','2048x1080','2560x1440','3840x2160','4096x2160','5120x2880','7680x4320','1080x1920']); self.res.setCurrentText('3840x2160'); self.res.setEditable(True)")
 change("['24','30','60','120']); f.addRow('FPS',self.fps)","['24','25','30','50','60','90','120','144','165','240']); self.fps.setCurrentText('120'); f.addRow('FPS',self.fps)")
 change("['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','h264_qsv']","['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','hevc_amf','av1_amf','av1_nvenc','libsvtav1','h264_qsv']")
@@ -13,5 +13,34 @@ change("self.crf=QSpinBox();","self.bitrate=QSpinBox(); self.bitrate.setRange(1,
 change("w,h=self.res.currentText().split('x'); fps=self.fps.currentText();","try:\n            w,h=map(int,self.res.currentText().lower().split('x'))\n            if min(w,h)<2 or max(w,h)>8192 or w%2 or h%2:raise ValueError()\n        except ValueError:return self.error('Resolução inválida: use largura x altura, valores pares até 8192')\n        fps=self.fps.currentText();")
 change("args+=['-crf',str(self.crf.value()),'-preset','medium'] if codec.startswith('lib') else ['-b:v','20M']","args+=(['-crf',str(self.crf.value()),'-preset','medium'] if codec in ('libx264','libx265') else ['-crf',str(self.crf.value()),'-preset','6'] if codec=='libsvtav1' else ['-b:v',str(self.bitrate.value())+'M'])")
 change("media.toggled.connect(self.toggle_media)","media.toggled.connect(self.toggle_media); media.setChecked(True)")
+change("('Auto edi\\u00e7\\u00e3o',self.auto),","('Auto edi\\u00e7\\u00e3o',self.auto),('Auto Clipe FPS',self.auto_fps),")
+change("    def auto(self):", """    def auto_fps(self):
+        i=self.list.currentRow()
+        if not 0<=i<len(self.clips):return self.error('Selecione um clipe')
+        if self.neural_worker and self.neural_worker.isRunning():return self.error('Aguarde o processamento atual')
+        if getattr(self,'fps_worker',None) and self.fps_worker.isRunning():return self.error('Aguarde a análise')
+        c=dict(self.clips[i])
+        if not c['audio']:return self.error('O clipe precisa de áudio')
+        if QMessageBox.question(self,'Auto Clipe FPS','Detectar picos de áudio e manter 10 segundos antes e 5 depois?')!=QMessageBox.StandardButton.Yes:return
+        class Worker(QThread):
+            result=Signal(object)
+            def run(worker):
+                try:
+                    from auto_clip22 import detect
+                    worker.result.emit(detect(shutil.which('ffmpeg') or 'ffmpeg',c['path']))
+                except Exception as e:worker.result.emit(str(e))
+        def done(value):
+            if isinstance(value,str):return self.error(value)
+            if i>=len(self.clips) or self.clips[i]!=c:return self.error('Clipe alterado durante análise; tente novamente')
+            cuts=[dict(c,start=max(a,c['start']),end=min(b,c['end'])) for a,b in value if min(b,c['end'])>max(a,c['start'])]
+            if not cuts:return self.error('Nenhum destaque encontrado')
+            if QMessageBox.question(self,'Auto Clipe FPS',f'{len(cuts)} destaques encontrados. Aplicar cortes?')==QMessageBox.StandardButton.Yes:
+                self.clips[i:i+1]=cuts; self.refresh(i)
+        self.fps_worker=Worker(self); self.fps_worker.result.connect(done); self.fps_worker.start()
+    def auto(self):""")
+change("if self.proc or (self.worker and self.worker.isRunning()) or (self.neural_worker and self.neural_worker.isRunning()):","if self.proc or (getattr(self,'fps_worker',None) and self.fps_worker.isRunning()) or (self.worker and self.worker.isRunning()) or (self.neural_worker and self.neural_worker.isRunning()):")
+# Static import for PyInstaller discovery.
+s="import auto_clip22\n"+s
+Path("auto_clip22.py").write_bytes(Path("v25/auto_clip.py").read_bytes())
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
