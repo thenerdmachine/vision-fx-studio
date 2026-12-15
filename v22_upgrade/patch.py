@@ -91,8 +91,8 @@ change("self.log.setMaximumHeight(80)","self.log.setMaximumHeight(100)")
 change("self.setStyleSheet('QWidget{background:#171922","self.setStyleSheet('QSplitter::handle{background:#414556} QScrollBar:vertical{background:#171922;width:12px} QScrollBar::handle:vertical{background:#6452a0;min-height:25px;border-radius:5px} QSlider::groove:horizontal{height:5px;background:#414556} QSlider::handle:horizontal{background:#a99aff;width:14px;margin:-5px 0;border-radius:7px} QWidget{background:#171922")
 change("f.addRow('Brilho',self.brightness);","f.addRow(QLabel('COLOR GRADING FX')); f.addRow('Brilho',self.brightness);")
 change("f.addRow('Saturação',self.saturation)","f.addRow('Saturação',self.saturation); reset_color=QPushButton('Restaurar cores'); reset_color.clicked.connect(lambda:(self.brightness.setValue(0),self.contrast.setValue(1),self.saturation.setValue(1))); f.addRow(reset_color); preview_color=QPushButton('Visualizar ajustes'); preview_color.clicked.connect(self.preview); f.addRow(preview_color)")
-change("f.addRow('Posição',position)","f.addRow('Posição',position); animation=QComboBox(); animation.addItems(['Sem movimento','Esquerda para direita','Direita para esquerda','Baixo para cima','Cima para baixo']); animation.setCurrentText(current.get('animation','Sem movimento')); f.addRow('Animação linear',animation); animation.addItem('Posição personalizada'); animation.setCurrentText(current.get('animation','Sem movimento')); easing=QComboBox(); easing.addItems(['Linear','Suave']); easing.setCurrentText(current.get('easing','Linear')); f.addRow('Interpolação',easing); keyframes={}; [keyframes.update({k:QDoubleSpinBox()}) for k in ('x0','y0','x1','y1')]; [(w.setRange(0,100),w.setValue(current.get(k,100 if k=='x1' else 50 if k.startswith('y') else 0)),f.addRow(k+' (%)',w)) for k,w in keyframes.items()]; rotation=QDoubleSpinBox(); rotation.setRange(-360,360); rotation.setValue(current.get('rotation',0)); f.addRow('Rotação (graus)',rotation)")
-change("cfg.update(path=path.text(),position=position.currentText())","cfg.update(path=path.text(),position=position.currentText(),animation=animation.currentText(),easing=easing.currentText(),rotation=rotation.value(),**{k:w.value() for k,w in keyframes.items()})")
+change("f.addRow('Posição',position)","f.addRow('Posição',position); animation=QComboBox(); animation.addItems(['Sem movimento','Esquerda para direita','Direita para esquerda','Baixo para cima','Cima para baixo']); animation.setCurrentText(current.get('animation','Sem movimento')); f.addRow('Animação linear',animation); animation.addItem('Posição personalizada'); animation.setCurrentText(current.get('animation','Sem movimento')); easing=QComboBox(); easing.addItems(['Linear','Suave']); easing.setCurrentText(current.get('easing','Linear')); f.addRow('Interpolação',easing); keyframes={}; [keyframes.update({k:QDoubleSpinBox()}) for k in ('x0','y0','x1','y1')]; [(w.setRange(0,100),w.setValue(current.get(k,100 if k=='x1' else 50 if k.startswith('y') else 0)),f.addRow(k+' (%)',w)) for k,w in keyframes.items()]; rotation=QDoubleSpinBox(); rotation.setRange(-360,360); rotation.setValue(current.get('rotation',0)); f.addRow('Rotação inicial (graus)',rotation); rotation_end=QDoubleSpinBox(); rotation_end.setRange(-360,360); rotation_end.setValue(current.get('rotation_end',current.get('rotation',0))); f.addRow('Rotação final (graus)',rotation_end)")
+change("cfg.update(path=path.text(),position=position.currentText())","cfg.update(path=path.text(),position=position.currentText(),animation=animation.currentText(),easing=easing.currentText(),rotation=rotation.value(),rotation_end=rotation_end.value(),**{k:w.value() for k,w in keyframes.items()})")
 change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n))","""try:
                 graph=layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n)
                 animation=o.get('animation','Sem movimento')
@@ -116,7 +116,12 @@ change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,i
                             if not count:raise ValueError('Formato de composição incompatível com animação')
                             graph[gi]=prefix+'overlay='+opts
                 angle=max(-360,min(360,float(o.get('rotation',0))))
-                if angle:
+                end_angle=max(-360,min(360,float(o.get('rotation_end',angle))))
+                if angle or end_angle:
+                    span=max(.001,min(total,float(o['end']))-float(o['start']))
+                    p_rot=f'clip((t-{float(o[\'start\'])})/{span},0,1)'
+                    if o.get('easing')=='Suave':p_rot=f'({p_rot})*({p_rot})*(3-2*({p_rot}))'
+                    rotation_expr=f'({angle}+({end_angle-angle})*({p_rot}))*PI/180'
                     for gi,g in enumerate(graph):
                         if 'overlay=' in g:
                             import re
@@ -125,7 +130,7 @@ change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,i
                             if boundary<=0 or not prefix[boundary:].startswith('['):raise ValueError('Composição incompatível com rotação')
                             label=f'[rotated{n}]'
                             graph[gi]=prefix[:boundary]+label+'overlay='+opts
-                            graph.insert(gi,prefix[boundary:]+f'rotate={angle}*PI/180:ow=rotw({angle}*PI/180):oh=roth({angle}*PI/180):c=none'+label)
+                            graph.insert(gi,prefix[boundary:]+f"rotate='{rotation_expr}':ow=ceil(hypot(iw,ih)/2)*2:oh=ceil(hypot(iw,ih)/2)*2:c=none"+label)
                             break
                 filters.extend(graph)""")
 compile(s,str(p),'exec')
