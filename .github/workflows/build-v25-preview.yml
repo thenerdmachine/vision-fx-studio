@@ -1,4 +1,4 @@
-name: Build VISION FX 25 Preview
+name: Build VISION FX 25 Ultimate
 on:
   workflow_dispatch:
   push:
@@ -35,35 +35,35 @@ jobs:
           os.environ["PATH"] = str(root) + os.pathsep + os.environ.get("PATH", "")
           open_panel(ffmpeg=str(root / "ffmpeg.exe")).mainloop()
           '@ | Set-Content launch_v25.py -Encoding utf8
-          python -m PyInstaller --noconfirm --onefile --windowed --name VISION_FX_Studio_25_Preview --add-binary "$($bin.FullName);." --add-binary "$play;." launch_v25.py
+          python -m PyInstaller --noconfirm --onefile --windowed --name VISION_FX_Studio_25_Ultimate --add-binary "$($bin.FullName);." --add-binary "$play;." launch_v25.py
           if ($LASTEXITCODE -ne 0) { throw "Build failed" }
       - shell: pwsh
         run: |
           choco install innosetup -y --no-progress
           @'
           [Setup]
-          AppName=VISION FX Studio 25
+          AppName=VISION FX Studio 25 Ultimate
           AppVersion=25.0
-          DefaultDirName={localappdata}\Programs\VISION FX Studio 25
+          DefaultDirName={localappdata}\Programs\VISION FX Studio 25 Ultimate
           PrivilegesRequired=lowest
           OutputDir=dist
-          OutputBaseFilename=VISION_FX_Studio_25_Setup
+          OutputBaseFilename=VISION_FX_Studio_25_Ultimate_Setup
           Compression=lzma2
           SolidCompression=yes
           [Files]
-          Source: "dist\VISION_FX_Studio_25_Preview.exe"; DestDir: "{app}"; Flags: ignoreversion
+          Source: "dist\VISION_FX_Studio_25_Ultimate.exe"; DestDir: "{app}"; Flags: ignoreversion
           [Icons]
-          Name: "{autoprograms}\VISION FX Studio 25"; Filename: "{app}\VISION_FX_Studio_25_Preview.exe"
+          Name: "{autoprograms}\VISION FX Studio 25 Ultimate"; Filename: "{app}\VISION_FX_Studio_25_Ultimate.exe"
           '@ | Set-Content setup_v25.iss -Encoding utf8
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup_v25.iss
           if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
       - shell: pwsh
         run: |
-          $setup = Resolve-Path dist/VISION_FX_Studio_25_Setup.exe
+          $setup = Resolve-Path dist/VISION_FX_Studio_25_Ultimate_Setup.exe
           $dir = Join-Path $env:RUNNER_TEMP "vision-install-test"
           $p = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installation failed" }
-          $exe = Join-Path $dir "VISION_FX_Studio_25_Preview.exe"
+          $exe = Join-Path $dir "VISION_FX_Studio_25_Ultimate.exe"
           if (!(Test-Path $exe)) { throw "Installed executable missing" }
           $p = Start-Process $exe -PassThru
           Start-Sleep -Seconds 25
@@ -71,8 +71,8 @@ jobs:
           Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: VISION-FX-Studio-25-Preview-Windows
+          name: VISION-FX-Studio-25-Ultimate-Windows
           path: |
-            dist/VISION_FX_Studio_25_Preview.exe
-            dist/VISION_FX_Studio_25_Setup.exe
+            dist/VISION_FX_Studio_25_Ultimate.exe
+            dist/VISION_FX_Studio_25_Ultimate_Setup.exe
           if-no-files-found: error
