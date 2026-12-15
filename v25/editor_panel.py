@@ -31,6 +31,8 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     player=None
     transition=tk.StringVar(master=win,value='0')
     intermediate=tk.StringVar(master=win,value='lossless')
+    noise=tk.BooleanVar(master=win,value=False)
+    stabilize=tk.BooleanVar(master=win,value=False)
     ranges=[]
     layers=[]
     busy=False
@@ -197,17 +199,24 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             messagebox.showerror('VISION FX','Transição deve estar entre 0 e 5 segundos',parent=win)
             return
         mode=intermediate.get()
+        use_noise=noise.get()
+        use_stabilize=stabilize.get()
         effect=embedded.effect
         brightness,contrast,saturation=embedded.adjustments
         def task():
             if all_clips:
                 filters=[]
+                if use_noise:filters.append('hqdn3d')
+                if use_stabilize:filters.append('deshake')
                 if (brightness,contrast,saturation)!=(0,1,1):
                     filters.append(f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation}")
                 basic={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
                 if effect in basic:filters.append(basic[effect])
                 return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,transition=fade,intermediate=mode,layers=selected_layers,**settings)
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
+            if use_noise or use_stabilize:
+                i=cmd.index("-vf")
+                cmd[i+1]=",".join([*([ "hqdn3d"] if use_noise else []),*(["deshake"] if use_stabilize else []),cmd[i+1]])
             filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
             if effect in filters:
                 i=cmd.index("-vf")
@@ -309,6 +318,8 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Button(win,text="Exportar clipe selecionado",command=export).pack(anchor="w")
     options=ttk.Frame(win)
     options.pack(fill="x")
+    ttk.Checkbutton(options,text="Redução de ruído visual",variable=noise).pack(side="left")
+    ttk.Checkbutton(options,text="Estabilizar",variable=stabilize).pack(side="left")
     ttk.Label(options,text="Fade (segundos)").pack(side="left")
     ttk.Entry(options,textvariable=transition,width=5).pack(side="left")
     ttk.Label(options,text="Intermediário").pack(side="left")
