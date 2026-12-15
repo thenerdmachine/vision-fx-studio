@@ -69,6 +69,17 @@ jobs:
           Start-Sleep -Seconds 25
           if ($p.HasExited) { throw "Application exited during startup" }
           Stop-Process -Id $p.Id -Force
+      - name: Security scan before distribution
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem dist -Recurse -File | Get-FileHash -Algorithm SHA256 | Format-List
+          $status = Get-MpComputerStatus
+          if (!$status.AntivirusEnabled) { throw "Defender unavailable or disabled; security scan cannot be verified" }
+          Update-MpSignature
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path dist).Path
+          $detections = Get-MpThreatDetection
+          if ($detections) { $detections | Format-List; throw "Threat detection requires manual review" }
       - uses: actions/upload-artifact@v4
         with:
           name: VISION-FX-Studio-25-Ultimate-Windows
