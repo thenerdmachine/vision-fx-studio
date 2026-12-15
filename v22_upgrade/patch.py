@@ -91,5 +91,26 @@ change("self.log.setMaximumHeight(80)","self.log.setMaximumHeight(100)")
 change("self.setStyleSheet('QWidget{background:#171922","self.setStyleSheet('QSplitter::handle{background:#414556} QScrollBar:vertical{background:#171922;width:12px} QScrollBar::handle:vertical{background:#6452a0;min-height:25px;border-radius:5px} QSlider::groove:horizontal{height:5px;background:#414556} QSlider::handle:horizontal{background:#a99aff;width:14px;margin:-5px 0;border-radius:7px} QWidget{background:#171922")
 change("f.addRow('Brilho',self.brightness);","f.addRow(QLabel('COLOR GRADING FX')); f.addRow('Brilho',self.brightness);")
 change("f.addRow('Saturação',self.saturation)","f.addRow('Saturação',self.saturation); reset_color=QPushButton('Restaurar cores'); reset_color.clicked.connect(lambda:(self.brightness.setValue(0),self.contrast.setValue(1),self.saturation.setValue(1))); f.addRow(reset_color); preview_color=QPushButton('Visualizar ajustes'); preview_color.clicked.connect(self.preview); f.addRow(preview_color)")
+change("f.addRow('Posição',position)","f.addRow('Posição',position); animation=QComboBox(); animation.addItems(['Sem movimento','Esquerda para direita','Direita para esquerda','Baixo para cima','Cima para baixo']); animation.setCurrentText(current.get('animation','Sem movimento')); f.addRow('Animação linear',animation)")
+change("cfg.update(path=path.text(),position=position.currentText())","cfg.update(path=path.text(),position=position.currentText(),animation=animation.currentText())")
+change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n))","""try:
+                graph=layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n)
+                animation=o.get('animation','Sem movimento')
+                if animation!='Sem movimento':
+                    start=float(o['start']); span=max(.001,min(total,float(o['end']))-start)
+                    progress=f'clip((t-{start})/{span},0,1)'
+                    x,y='(W-w)/2','(H-h)/2'
+                    if animation=='Esquerda para direita':x=f'(W-w)*{progress}'
+                    elif animation=='Direita para esquerda':x=f'(W-w)*(1-{progress})'
+                    elif animation=='Baixo para cima':y=f'(H-h)*(1-{progress})'
+                    elif animation=='Cima para baixo':y=f'(H-h)*{progress}'
+                    for gi,g in enumerate(graph):
+                        if 'overlay=' in g:
+                            prefix,opts=g.split('overlay=',1)
+                            import re
+                            opts,count=re.subn(r"^x=[^:]+:y=[^:]+:",f"x='{x}':y='{y}':",opts,count=1)
+                            if not count:raise ValueError('Formato de composição incompatível com animação')
+                            graph[gi]=prefix+'overlay='+opts
+                filters.extend(graph)""")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
