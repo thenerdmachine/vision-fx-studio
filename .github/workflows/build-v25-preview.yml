@@ -34,8 +34,30 @@ jobs:
           '@ | Set-Content launch_v25.py -Encoding utf8
           python -m PyInstaller --noconfirm --onefile --windowed --name VISION_FX_Studio_25_Preview --add-binary "$($bin.FullName);." --add-binary "$play;." launch_v25.py
           if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+      - shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          @'
+          [Setup]
+          AppName=VISION FX Studio 25
+          AppVersion=25.0
+          DefaultDirName={localappdata}\Programs\VISION FX Studio 25
+          PrivilegesRequired=lowest
+          OutputDir=dist
+          OutputBaseFilename=VISION_FX_Studio_25_Setup
+          Compression=lzma2
+          SolidCompression=yes
+          [Files]
+          Source: "dist\VISION_FX_Studio_25_Preview.exe"; DestDir: "{app}"; Flags: ignoreversion
+          [Icons]
+          Name: "{autoprograms}\VISION FX Studio 25"; Filename: "{app}\VISION_FX_Studio_25_Preview.exe"
+          '@ | Set-Content setup_v25.iss -Encoding utf8
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup_v25.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: VISION-FX-Studio-25-Preview-Windows
-          path: dist/VISION_FX_Studio_25_Preview.exe
+          path: |
+            dist/VISION_FX_Studio_25_Preview.exe
+            dist/VISION_FX_Studio_25_Setup.exe
           if-no-files-found: error
