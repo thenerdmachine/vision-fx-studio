@@ -91,15 +91,19 @@ change("self.log.setMaximumHeight(80)","self.log.setMaximumHeight(100)")
 change("self.setStyleSheet('QWidget{background:#171922","self.setStyleSheet('QSplitter::handle{background:#414556} QScrollBar:vertical{background:#171922;width:12px} QScrollBar::handle:vertical{background:#6452a0;min-height:25px;border-radius:5px} QSlider::groove:horizontal{height:5px;background:#414556} QSlider::handle:horizontal{background:#a99aff;width:14px;margin:-5px 0;border-radius:7px} QWidget{background:#171922")
 change("f.addRow('Brilho',self.brightness);","f.addRow(QLabel('COLOR GRADING FX')); f.addRow('Brilho',self.brightness);")
 change("f.addRow('Saturação',self.saturation)","f.addRow('Saturação',self.saturation); reset_color=QPushButton('Restaurar cores'); reset_color.clicked.connect(lambda:(self.brightness.setValue(0),self.contrast.setValue(1),self.saturation.setValue(1))); f.addRow(reset_color); preview_color=QPushButton('Visualizar ajustes'); preview_color.clicked.connect(self.preview); f.addRow(preview_color)")
-change("f.addRow('Posição',position)","f.addRow('Posição',position); animation=QComboBox(); animation.addItems(['Sem movimento','Esquerda para direita','Direita para esquerda','Baixo para cima','Cima para baixo']); animation.setCurrentText(current.get('animation','Sem movimento')); f.addRow('Animação linear',animation)")
-change("cfg.update(path=path.text(),position=position.currentText())","cfg.update(path=path.text(),position=position.currentText(),animation=animation.currentText())")
+change("f.addRow('Posição',position)","f.addRow('Posição',position); animation=QComboBox(); animation.addItems(['Sem movimento','Esquerda para direita','Direita para esquerda','Baixo para cima','Cima para baixo']); animation.setCurrentText(current.get('animation','Sem movimento')); f.addRow('Animação linear',animation); animation.addItem('Posição personalizada'); animation.setCurrentText(current.get('animation','Sem movimento')); easing=QComboBox(); easing.addItems(['Linear','Suave']); easing.setCurrentText(current.get('easing','Linear')); f.addRow('Interpolação',easing); keyframes={}; [keyframes.update({k:QDoubleSpinBox()}) for k in ('x0','y0','x1','y1')]; [(w.setRange(0,100),w.setValue(current.get(k,100 if k=='x1' else 50 if k.startswith('y') else 0)),f.addRow(k+' (%)',w)) for k,w in keyframes.items()]")
+change("cfg.update(path=path.text(),position=position.currentText())","cfg.update(path=path.text(),position=position.currentText(),animation=animation.currentText(),easing=easing.currentText(),**{k:w.value() for k,w in keyframes.items()})")
 change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n))","""try:
                 graph=layer_graph(len(self.clips)+int(bool(self.music))+n,int(w),int(h),o,total,video_map,n)
                 animation=o.get('animation','Sem movimento')
                 if animation!='Sem movimento':
                     start=float(o['start']); span=max(.001,min(total,float(o['end']))-start)
                     progress=f'clip((t-{start})/{span},0,1)'
+                    if o.get('easing')=='Suave':progress=f'({progress})*({progress})*(3-2*({progress}))'
                     x,y='(W-w)/2','(H-h)/2'
+                    if animation=='Posição personalizada':
+                        x0,y0,x1,y1=(max(0,min(100,float(o.get(k,0))))/100 for k in ('x0','y0','x1','y1'))
+                        x=f'(W-w)*({x0}+({x1-x0})*({progress}))'; y=f'(H-h)*({y0}+({y1-y0})*({progress}))'
                     if animation=='Esquerda para direita':x=f'(W-w)*{progress}'
                     elif animation=='Direita para esquerda':x=f'(W-w)*(1-{progress})'
                     elif animation=='Baixo para cima':y=f'(H-h)*(1-{progress})'
