@@ -7,12 +7,17 @@ import os
 from pathlib import Path
 import cv2
 from PIL import Image, ImageTk
+from dataclasses import replace
 
 class Preview(ttk.Frame):
     def __init__(self,parent,ffmpeg='ffmpeg'):
         super().__init__(parent)
         self.ffplay=str(Path(ffmpeg).with_name('ffplay.exe' if os.name=='nt' else 'ffplay'))
         self.audio=None
+        self.layers=[]
+        self.output_size=lambda:(3840,2160)
+        self.layer_cache={}
+        self.drag=None
         self.path=None
         self.audio_enabled=tk.BooleanVar(master=self,value=True)
         self.effect='original'
@@ -23,6 +28,10 @@ class Preview(ttk.Frame):
         self.fps=30
         self.image=ttk.Label(self,anchor="center")
         self.image.pack(fill="both",expand=True)
+        self.image.bind("<ButtonPress-1>",self.layer_press)
+        self.image.bind("<B1-Motion>",self.layer_drag)
+        self.image.bind("<ButtonRelease-1>",lambda e:setattr(self,"drag",None))
+        self.image.bind("<MouseWheel>",self.layer_resize)
         self.clock=ttk.Label(self,text="00:00:00.000")
         self.clock.pack()
         self.seek=ttk.Scale(self,from_=0,to=1)
@@ -68,9 +77,55 @@ class Preview(ttk.Frame):
             frame=cv2.cvtColor(hsv,cv2.COLOR_HSV2BGR)
         im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
         im.thumbnail((640,360))
+        self.preview_size=im.size
+        self.layer_boxes=[]
+        ow,oh=self.output_size()
+        if ow>0 and oh>0:
+            sx,sy=im.width/ow,im.height/oh
+            for i,layer in enumerate(self.layers):
+                if not layer.image or not layer.start<=index/self.fps<=layer.end:continue
+                try:
+                    if layer.source not in self.layer_cache:
+                        with Image.open(layer.source) as src:self.layer_cache[layer.source]=src.convert("RGBA")
+                    src=self.layer_cache[layer.source]
+                    w=max(1,round(layer.width*sx))
+                    h=max(1,round(layer.width*src.height/src.width*sy))
+                    overlay=src.resize((w,h))
+                    overlay.putalpha(overlay.getchannel("A").point(lambda a:round(a*layer.opacity)))
+                    x,y=round(layer.x*sx),round(layer.y*sy)
+                    im.paste(overlay,(x,y),overlay)
+                    self.layer_boxes.append((i,x,y,w,h))
+                except (OSError,ValueError):continue
         self.photo=ImageTk.PhotoImage(im)
         self.image.configure(image=self.photo)
         return True
+    def layer_hit(self,event):
+        if not hasattr(self,"preview_size"):return None
+        w,h=self.preview_size
+        x=event.x-(self.image.winfo_width()-w)/2
+        y=event.y-(self.image.winfo_height()-h)/2
+        for i,a,b,c,d in reversed(self.layer_boxes):
+            if a<=x<=a+c and b<=y<=b+d:return i
+        return None
+    def layer_press(self,event):
+        i=self.layer_hit(event)
+        if i is not None:
+            self.pause()
+            self.drag=(i,event.x,event.y,self.layers[i])
+    def layer_drag(self,event):
+        if self.drag is None:return
+        i,x,y,layer=self.drag
+        if i>=len(self.layers):return
+        w,h=self.preview_size
+        ow,oh=self.output_size()
+        self.layers[i]=replace(layer,x=round(layer.x+(event.x-x)*ow/w),y=round(layer.y+(event.y-y)*oh/h))
+        self.set_effect(self.effect)
+    def layer_resize(self,event):
+        i=self.layer_hit(event)
+        if i is not None:
+            layer=self.layers[i]
+            self.layers[i]=replace(layer,width=max(2,min(8192,round(layer.width*(1.1 if event.delta>0 else 1/1.1)))))
+            self.set_effect(self.effect)
     def set_adjustments(self,brightness,contrast,saturation):
         self.adjustments=(brightness,contrast,saturation)
         self.set_effect(self.effect)
