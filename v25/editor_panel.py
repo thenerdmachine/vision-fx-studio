@@ -79,7 +79,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
         except ValueError:
             messagebox.showerror("VISION FX","Configuração inválida",parent=win);return
         p,c,d=source.get(),codec.get(),device.get()
-        run_task(lambda:export_overlay(ffmpeg,p,path,target,x=x,y=y,width=w,opacity=opacity,image=Path(path).suffix.lower() in (".png",".jpg",".jpeg"),codec=c,device=d,**settings),lambda e:status.set("Camada exportada com "+e))
+        run_task(lambda:export_overlay(ffmpeg,p,path,target,x=x,y=y,overlay_width=w,opacity=opacity,image=Path(path).suffix.lower() in (".png",".jpg",".jpeg"),codec=c,device=d,**settings),lambda e:status.set("Camada exportada com "+e))
     def close():
         if player and player.poll() is None:player.terminate()
         win.destroy()
