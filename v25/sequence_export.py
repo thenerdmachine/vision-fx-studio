@@ -3,8 +3,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 from .render_engine import export_command
+from .layers import composition
 
-def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="auto", filters=(), transition=0, intermediate="lossless", **settings):
+def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="auto", filters=(), transition=0, intermediate="lossless", layers=(), **settings):
     if transition<0 or intermediate not in ("lossless","compact"):
         raise ValueError("Invalid transition or intermediate mode")
     clips=sorted(clips,key=lambda c:c.position)
@@ -49,5 +50,14 @@ def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="a
         if filters:
             i=cmd.index("-vf")
             cmd[i+1]=",".join([*filters,cmd[i+1]])
+        if layers:
+            if any(Path(layer.source).resolve()==target for layer in layers):
+                raise ValueError("Layer and output must differ")
+            j=cmd.index("-vf")
+            args,graph,label=composition(layers,cmd[j+1])
+            del cmd[j:j+2]
+            i=cmd.index("-i")+2
+            cmd[i:i]=args
+            cmd[-1:-1]=["-filter_complex",graph,"-map",label,"-map","0:a?","-t",str(sum(c.duration for c in clips)/timeline_fps)]
         subprocess.run(cmd,check=True,capture_output=True)
         return encoder
