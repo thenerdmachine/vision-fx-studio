@@ -14,8 +14,8 @@ change("['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','h264_qsv']","
 change("self.crf=QSpinBox();","self.bitrate=QSpinBox(); self.bitrate.setRange(1,300); self.bitrate.setValue(80); f.addRow('Bitrate GPU (Mbps)',self.bitrate); self.crf=QSpinBox();")
 change("w,h=self.res.currentText().split('x'); fps=self.fps.currentText();","try:\n            w,h=map(int,self.res.currentText().lower().split('x'))\n            if min(w,h)<2 or max(w,h)>8192 or w%2 or h%2:raise ValueError()\n        except ValueError:return self.error('Resolução inválida: use largura x altura, valores pares até 8192')\n        fps=self.fps.currentText();")
 change("args+=['-crf',str(self.crf.value()),'-preset','medium'] if codec.startswith('lib') else ['-b:v','20M']","args+=(['-crf',str(self.crf.value()),'-preset','medium'] if codec in ('libx264','libx265') else ['-crf',str(self.crf.value()),'-preset','6'] if codec=='libsvtav1' else ['-b:v',str(self.bitrate.value())+'M'])")
-change("media.toggled.connect(self.toggle_media)","media.toggled.connect(self.toggle_media); media.setChecked(True)")
-change("('Auto edi\\u00e7\\u00e3o',self.auto),","('Auto edi\\u00e7\\u00e3o',self.auto),('Auto Clipe FPS',self.auto_fps),")
+change("media.toggled.connect(self.toggle_media)","media.toggled.connect(self.toggle_media); QTimer.singleShot(0,lambda:media.setChecked(True))")
+change("('Detectar cenas',self.detect),","('Auto Clipe FPS',self.auto_fps),('Detectar cenas',self.detect),")
 change("    def auto(self):", """    def auto_fps(self):
         i=self.list.currentRow()
         if not 0<=i<len(self.clips):return self.error('Selecione um clipe')
@@ -44,5 +44,16 @@ change("if self.proc or (self.worker and self.worker.isRunning()) or (self.neura
 # Static import for PyInstaller discovery.
 s="import auto_clip22\n"+s
 Path("auto_clip22.py").write_bytes(Path("v25/auto_clip.py").read_bytes())
+change("self.codec.addItems(['libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','hevc_amf','av1_amf','av1_nvenc','libsvtav1','h264_qsv'])","self.codec.addItems(['Auto HEVC','libx264','libx265','h264_nvenc','hevc_nvenc','h264_amf','hevc_amf','av1_amf','av1_nvenc','libsvtav1','h264_qsv'])")
+change("codec=self.codec.currentText()","""codec=self.codec.currentText()
+        if codec=='Auto HEVC':
+            codec='libx265'
+            for candidate in ('hevc_amf','hevc_nvenc','hevc_qsv'):
+                try:
+                    test=subprocess.run([shutil.which('ffmpeg') or 'ffmpeg','-v','error','-f','lavfi','-i','color=s=128x128:r=30','-frames:v','2','-c:v',candidate,'-f','null','-'],capture_output=True,timeout=5,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                    if test.returncode==0:
+                        codec=candidate; break
+                except (OSError,subprocess.TimeoutExpired):pass
+            self.log.appendPlainText('Encoder selecionado: '+codec)""")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
