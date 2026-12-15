@@ -12,6 +12,7 @@ from .timeline_view import TimelineView
 from .timeline_model import Timeline
 from .preview_widget import Preview
 from .render_engine import export_command
+from .layers import Layer
 
 def open_panel(parent=None, ffmpeg="ffmpeg"):
     win=tk.Toplevel(parent) if parent else tk.Tk()
@@ -30,6 +31,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     transition=tk.StringVar(master=win,value='0')
     intermediate=tk.StringVar(master=win,value='lossless')
     ranges=[]
+    layers=[]
     busy=False
     def choose():
         p=filedialog.askopenfilename(parent=win)
@@ -47,6 +49,8 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             except ValueError as exc:
                 messagebox.showerror('Preview',str(exc),parent=win)
             ranges.clear()
+            layers.clear()
+            layer_status.set('Camadas: 0')
             refresh()
     def preview():
         nonlocal player
@@ -60,6 +64,27 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             player=subprocess.Popen(args+[p])
         except OSError as exc:
             messagebox.showerror("Preview",str(exc),parent=win)
+    def add_layer():
+        if busy or not source.get():return
+        path=filedialog.askopenfilename(parent=win,filetypes=[("Imagens e vídeos","*.png *.jpg *.jpeg *.mp4 *.mov *.webm")])
+        if not path:return
+        values=[]
+        duration=sum(c.duration for c in timeline.model.clips)/timeline.fps
+        for label,default in [("Início (s)",0),("Fim (s)",duration),("X (pixels)",20),("Y (pixels)",20),("Largura (pixels)",320),("Opacidade (0 a 1)",1)]:
+            value=simpledialog.askfloat("Nova camada",label,initialvalue=default,parent=win)
+            if value is None:return
+            values.append(value)
+        a,b,x,y,w,o=values
+        try:
+            layer=Layer(path,a,b,int(x),int(y),int(w),o,Path(path).suffix.lower() in (".png",".jpg",".jpeg"))
+            layer.validate()
+        except ValueError as exc:
+            messagebox.showerror("Camada",str(exc),parent=win);return
+        layers.append(layer)
+        layer_status.set(f"Camadas: {len(layers)}")
+    def remove_layer():
+        if layers:layers.pop()
+        layer_status.set(f"Camadas: {len(layers)}")
     def overlay_dialog():
         if busy or not source.get():return
         path=filedialog.askopenfilename(parent=win,filetypes=[("Imagens e vídeos","*.png *.jpg *.jpeg *.mp4 *.mov *.webm")])
@@ -142,6 +167,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             p=clip.source
             a,b=clip.start/timeline.fps,clip.end/timeline.fps
         clips=list(timeline.model.clips)
+        selected_layers=tuple(layers)
         target=filedialog.asksaveasfilename(parent=win,defaultextension=".mp4",filetypes=[("MP4","*.mp4"),("MKV","*.mkv"),("MOV","*.mov"),("WebM","*.webm")])
         if not target: return
         try:
@@ -166,7 +192,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
                     filters.append(f"eq=brightness={brightness}:contrast={contrast}:saturation={saturation}")
                 basic={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
                 if effect in basic:filters.append(basic[effect])
-                return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,transition=fade,intermediate=mode,**settings)
+                return export_sequence(ffmpeg,clips,timeline.fps,target,codec=c,device=d,filters=filters,transition=fade,intermediate=mode,layers=selected_layers,**settings)
             cmd,encoder=export_command(ffmpeg,p,target,codec=c,device=d,**settings)
             filters={"gray":"hue=s=0","contrast":"eq=contrast=1.25","bright":"eq=brightness=0.075"}
             if effect in filters:
@@ -191,6 +217,10 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     ttk.Label(win,textvariable=source).pack(fill="x")
     ttk.Button(tools,text="Auto Clipe FPS",command=analyze).pack(fill="x")
     ttk.Button(tools,text="Exportar com logo / PiP",command=overlay_dialog).pack(fill="x")
+    layer_status=tk.StringVar(master=win,value="Camadas: 0")
+    ttk.Label(tools,textvariable=layer_status).pack(fill="x")
+    ttk.Button(tools,text="Adicionar camada",command=add_layer).pack(fill="x")
+    ttk.Button(tools,text="Remover última camada",command=remove_layer).pack(fill="x")
     ttk.Label(tools,text="EFEITOS VISUAIS").pack(pady=(12,4))
     for label,effect in [("Original","original"),("Preto e branco","gray"),("Contraste","contrast"),("Brilho","bright")]:
         ttk.Button(tools,text=label,command=lambda e=effect:embedded.set_effect(e)).pack(fill="x")
