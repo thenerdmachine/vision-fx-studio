@@ -50,6 +50,8 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
                 messagebox.showerror('Preview',str(exc),parent=win)
             ranges.clear()
             layers.clear()
+            embedded.layer_cache.clear()
+            embedded.set_effect(embedded.effect)
             layer_status.set('Camadas: 0')
             refresh()
     def preview():
@@ -82,6 +84,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             messagebox.showerror("Camada",str(exc),parent=win);return
         layers.append(layer)
         layer_status.set(f"Camadas: {len(layers)}")
+        embedded.set_effect(embedded.effect)
     def remove_layer():
         if layers:layers.pop()
         layer_status.set(f"Camadas: {len(layers)}")
@@ -213,6 +216,11 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     tools=ttk.Frame(top)
     tools.pack(side="left",fill="y",padx=8)
     embedded=Preview(top,ffmpeg=ffmpeg)
+    embedded.layers=layers
+    def output_size():
+        try:return max(2,int(width.get())),max(2,int(height.get()))
+        except ValueError:return 3840,2160
+    embedded.output_size=output_size
     embedded.pack(side="right",fill="both",expand=True)
     ttk.Button(tools,text="Abrir vídeo",command=choose).pack(fill="x")
     ttk.Label(win,textvariable=source).pack(fill="x")
