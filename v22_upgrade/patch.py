@@ -66,5 +66,20 @@ change("args+=['-filter_complex_threads','1','-filter_complex',';'.join(filters)
             if codec.startswith('hevc_'):args+=['-profile:v','main10']""")
 # Keep existing UI tests and legacy projects compatible: 8-bit remains default until hardware-specific tests pass.
 s=s.replace("self.depth.setCurrentText('10')","self.depth.setCurrentText('8')")
+change("('Aplicar corte',self.trim),('Dividir [S]',self.split_clip)","('Aplicar corte',self.trim),('Excluir intervalo',self.delete_range),('Dividir [S]',self.split_clip)")
+change("    def trim(self):","""    def delete_range(self):
+        i=self.list.currentRow()
+        if not 0<=i<len(self.clips):return
+        c=self.clips[i]; a=self.start.value(); b=self.end.value()
+        if not c['start']<=a<b<=c['end']:return self.error('Marque um intervalo dentro do clipe')
+        if QMessageBox.question(self,'Excluir intervalo','Remover o trecho marcado e fechar o espaço?')!=QMessageBox.StandardButton.Yes:return
+        pieces=[]
+        if a-c['start']>.001:pieces.append(dict(c,end=a))
+        if c['end']-b>.001:pieces.append(dict(c,start=b))
+        self.clips[i:i+1]=pieces; self.refresh(i)
+    def trim(self):""")
+change("('Ctrl+Y',self.redo)","('Ctrl+Y',self.redo),('Delete',self.delete_range)")
+change("self.resize(1200,780)","self.resize(1500,900)")
+change("split.setSizes([210,140,700,230])","split.setSizes([240,170,850,240])")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
