@@ -4,6 +4,7 @@ from tkinter import ttk, filedialog, messagebox
 import threading
 import subprocess
 from pathlib import Path
+from dataclasses import replace
 from .auto_clip import detect
 from .overlay_export import export_overlay
 from tkinter import simpledialog
@@ -84,6 +85,15 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
             messagebox.showerror("Camada",str(exc),parent=win);return
         layers.append(layer)
         layer_status.set(f"Camadas: {len(layers)}")
+        embedded.set_effect(embedded.effect)
+    def animate_layer():
+        if busy or not layers:return
+        layer=layers[-1]
+        x=simpledialog.askinteger("Animação","Posição X final",initialvalue=layer.x,parent=win)
+        if x is None:return
+        y=simpledialog.askinteger("Animação","Posição Y final",initialvalue=layer.y,parent=win)
+        if y is None:return
+        layers[-1]=replace(layer,end_x=x,end_y=y)
         embedded.set_effect(embedded.effect)
     def remove_layer():
         if layers:layers.pop()
@@ -229,6 +239,7 @@ def open_panel(parent=None, ffmpeg="ffmpeg"):
     layer_status=tk.StringVar(master=win,value="Camadas: 0")
     ttk.Label(tools,textvariable=layer_status).pack(fill="x")
     ttk.Button(tools,text="Adicionar camada",command=add_layer).pack(fill="x")
+    ttk.Button(tools,text="Animar última camada",command=animate_layer).pack(fill="x")
     ttk.Button(tools,text="Remover última camada",command=remove_layer).pack(fill="x")
     ttk.Label(tools,text="EFEITOS VISUAIS").pack(pady=(12,4))
     for label,effect in [("Original","original"),("Preto e branco","gray"),("Contraste","contrast"),("Brilho","bright")]:
