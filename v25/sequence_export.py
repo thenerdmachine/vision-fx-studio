@@ -30,8 +30,14 @@ def export_sequence(ffmpeg, clips, timeline_fps, target, codec="hevc", device="a
                 cmd[j:j+1]=["libx265","-preset","fast","-crf","18"]
             # Select exactly one audio stream, falling back to silence.
             cmd[cmd.index("-map",cmd.index("-map")+1):cmd.index("-vf")]=["-map","0:a:0"]
+            cmd[-1:-1]=["-af","apad"] if not transition else []
+            if transition:
+                cmd[cmd.index("-af")+1]+=",apad"
             result=subprocess.run(cmd,capture_output=True)
             if result.returncode:
+                error=result.stderr.decode(errors="replace")
+                if "matches no streams" not in error or "0:a:0" not in error:
+                    raise RuntimeError(error)
                 part.unlink(missing_ok=True)
                 cmd[cmd.index("0:a:0")]="1:a:0"
                 subprocess.run(cmd,check=True,capture_output=True)
