@@ -27,10 +27,9 @@ jobs:
           PY
       - name: Inspect UI and export implementation
         run: |
-          cat original22/main.py
-          cat original22/engine.py
-          cat original22/visual6.py
-          cat original22/build_windows.ps1
+          cat original22/overlay15.py
+          cat original22/overlay14.py
+          cat original22/timeline6.py
       - uses: actions/upload-artifact@v4
         with:
           name: Original-22.2-source
