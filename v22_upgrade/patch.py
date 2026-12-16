@@ -244,3 +244,21 @@ change("    def preview(self):","""    def proxy_encoder(self):
 change("'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',out","*self.proxy_encoder(),'-pix_fmt','yuv420p',out")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
+
+# Avoid rebuilding the graphics scene for identical timeline state.
+vp=Path('visual6.py')
+vs=vp.read_text(encoding='utf-8-sig')
+old="        self.mark=None; self.cursor=None; self.clips=clips;"
+new="""        signature=repr((clips,music,cross,selected,self.scale_seconds,self.show_media))
+        if getattr(self,'scene_signature',None)==signature:
+            self.clips=clips
+            return
+        self.scene_signature=signature
+        self.mark=None; self.cursor=None; self.clips=clips;"""
+assert vs.count(old)==1
+vs=vs.replace(old,new)
+import re
+vs=re.sub(r"(?m)^( +)for j,peak in enumerate\(peaks\):",lambda m:m[1]+"peaks=peaks[::max(1,len(peaks)//max(1,min(180,int(w/3))))]\n"+m[0],vs)
+vs=vs.replace("#6652a0","#2b6570").replace("#326b70","#285448").replace("#ffce65","#ff746c").replace("#242735","#10151e")
+compile(vs,str(vp),'exec')
+vp.write_text(vs,encoding='utf-8')
