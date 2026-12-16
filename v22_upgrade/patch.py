@@ -242,6 +242,23 @@ change("    def preview(self):","""    def proxy_encoder(self):
         return self.proxy_encoder_cache
     def preview(self):""")
 change("'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',out","*self.proxy_encoder(),'-pix_fmt','yuv420p',out")
+change("    def proxy_info(self):","""    def prune_fx_cache(self):
+        cache=getattr(self,'fx_cache',{})
+        protected={self.player.source().toLocalFile(),getattr(self,'preview_output','')}
+        def size(path):
+            try:return Path(path).stat().st_size
+            except OSError:return 0
+        total=sum(size(path) for path in cache.values())
+        for key,path in list(cache.items()):
+            if len(cache)<=8 and total<=2*1024**3:break
+            if path in protected:continue
+            n=size(path)
+            try:Path(path).unlink(missing_ok=True)
+            except OSError:continue
+            del cache[key]; total-=n
+    def proxy_info(self):""")
+change("path=cache[key]; self.active_proxy=(path,c['start'],speed(c))","path=cache.pop(key); cache[key]=path; self.active_proxy=(path,c['start'],speed(c))")
+change("self.proxy_seek=None; self.pending_proxy=None","self.proxy_seek=None; self.pending_proxy=None; self.prune_fx_cache()")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
 
