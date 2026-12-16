@@ -169,5 +169,51 @@ change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,i
 change("preview_color.clicked.connect(self.preview); f.addRow(preview_color)","preview_color.clicked.connect(self.preview); f.addRow(preview_color); self.preview_length=QComboBox(); self.preview_length.addItems(['3','5','10','15','30']); self.preview_length.setCurrentText('10'); f.addRow('Duração da prévia (s)',self.preview_length)")
 change("str(min(3,c['end']-c['start']))","str(min(int(self.preview_length.currentText()),c['end']-c['start']))")
 change("'scale=640:-2',cadence(c,30)","'scale=960:-2',cadence(c,30)")
+
+change("    def timeline_seek(self,i,t):","""    def preview_key(self,c):
+        return repr((c,self.color.isChecked(),self.sharp.isChecked(),self.brightness.value(),self.contrast.value(),self.saturation.value()))
+    def proxy_info(self):
+        info=getattr(self,'active_proxy',None)
+        return info if info and self.player.source().toLocalFile()==info[0] else None
+    def timeline_seek(self,i,t):""")
+change("""        if self.player.source().toLocalFile()!=c['path']:
+            self.player.setSource(QUrl.fromLocalFile(c['path']))
+        self.player.pause(); self.player.setPosition(round(t*1000))""","""        cache=getattr(self,'fx_cache',{})
+        key=self.preview_key(c)
+        if key in cache and Path(cache[key]).is_file():
+            path=cache[key]; self.active_proxy=(path,c['start'],speed(c))
+            if self.player.source().toLocalFile()!=path:self.player.setSource(QUrl.fromLocalFile(path))
+            self.player.setPlaybackRate(1); self.player.pause()
+            self.player.setPosition(max(0,round((t-c['start'])*1000/speed(c))))
+            return
+        if getattr(self,'pending_proxy',None)==key and self.proc:
+            self.proxy_seek=t
+            return
+        if self.player.source().toLocalFile()!=c['path']:
+            self.player.setSource(QUrl.fromLocalFile(c['path']))
+        self.player.setPlaybackRate(speed(c)); self.player.pause(); self.player.setPosition(round(t*1000))
+        if getattr(self,'fx_cache',{}) and not self.proc:
+            self.proxy_seek=t; self.preview()""")
+change("c=self.clips[i]; self.player.stop(); self.player.setSource(QUrl())","c=self.clips[i]; self.pending_proxy=self.preview_key(c); self.proxy_origin=(c['start'],speed(c)); self.player.stop(); self.player.setSource(QUrl())")
+change("str(min(int(self.preview_length.currentText()),c['end']-c['start']))","str(c['end']-c['start'])")
+change("self.player.setSource(QUrl.fromLocalFile(self.preview_output)); self.player.setPlaybackRate(1); self.player.play()","""if not hasattr(self,'fx_cache'):self.fx_cache={}
+            self.fx_cache[self.pending_proxy]=self.preview_output
+            i=self.list.currentRow()
+            if 0<=i<len(self.clips) and self.preview_key(self.clips[i])==self.pending_proxy:
+                self.active_proxy=(self.preview_output,*self.proxy_origin)
+                self.player.setSource(QUrl.fromLocalFile(self.preview_output)); self.player.setPlaybackRate(1)
+                t=getattr(self,'proxy_seek',None)
+                if t is None:self.player.play()
+                else:
+                    self.player.pause(); self.player.setPosition(max(0,round((t-self.proxy_origin[0])*1000/self.proxy_origin[1])))
+            self.proxy_seek=None; self.pending_proxy=None""")
+change("if 0<=i<len(self.clips) and self.player.source().toLocalFile()==self.clips[i]['path']:\n                self.timeline_view.set_cursor(i,ms/1000)","""if 0<=i<len(self.clips):
+                info=self.proxy_info()
+                if info:self.timeline_view.set_cursor(i,info[1]+ms/1000*info[2])
+                elif self.player.source().toLocalFile()==self.clips[i]['path']:self.timeline_view.set_cursor(i,ms/1000)""")
+change("if self.player.source().toLocalFile()!=self.clips[i]['path']:return self.error('Selecione o vídeo original para marcar o corte.')\n        t=self.player.position()/1000","""info=self.proxy_info()
+        if not info and self.player.source().toLocalFile()!=self.clips[i]['path']:return self.error('Selecione o vídeo para marcar o corte.')
+        t=self.player.position()/1000
+        if info:t=info[1]+t*info[2]""")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
