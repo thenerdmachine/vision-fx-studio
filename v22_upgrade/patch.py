@@ -260,5 +260,37 @@ vs=vs.replace(old,new)
 import re
 vs=re.sub(r"(?m)^( +)for j,peak in enumerate\(peaks\):",lambda m:m[1]+"peaks=peaks[::max(1,len(peaks)//max(1,min(180,int(w/3))))]\n"+m[0],vs)
 vs=vs.replace("#6652a0","#2b6570").replace("#326b70","#285448").replace("#ffce65","#ff746c").replace("#242735","#10151e")
+# Load media data off the GUI thread; only create pixmaps on the GUI thread.
+vs=vs.replace("from PySide6.QtCore import Signal,Qt","from PySide6.QtCore import Signal,Qt,QTimer\nfrom concurrent.futures import ThreadPoolExecutor")
+vs=vs.replace("    def rebuild(self,clips,music,cross=False,selected=-1):","""    def media_data(self,fn,*args):
+        if not hasattr(self,'media_pool'):
+            self.media_pool=ThreadPoolExecutor(max_workers=2)
+            self.media_jobs={}
+            self.media_results={}
+            self.media_timer=QTimer(self)
+            self.media_timer.timeout.connect(self.poll_media)
+        key=(fn,args)
+        if key in self.media_results:return self.media_results[key]
+        if key not in self.media_jobs and len(self.media_jobs)<64:
+            self.media_jobs[key]=self.media_pool.submit(fn,*args)
+            self.media_timer.start(150)
+        return None
+    def poll_media(self):
+        changed=False
+        for key,job in list(self.media_jobs.items()):
+            if not job.done():continue
+            del self.media_jobs[key]
+            try:self.media_results[key]=job.result()
+            except Exception:self.media_results[key]=None
+            changed=True
+        if changed and hasattr(self,'last_scene_args'):
+            self.scene_signature=None
+            self.rebuild(*self.last_scene_args)
+        while len(self.media_results)>256:self.media_results.pop(next(iter(self.media_results)))
+        if not self.media_jobs:self.media_timer.stop()
+    def rebuild(self,clips,music,cross=False,selected=-1):
+        self.last_scene_args=(clips,music,cross,selected)""")
+vs=vs.replace("pix=QPixmap(); pix.loadFromData(thumbnail(c['path'],c['start']))","data=self.media_data(thumbnail,c['path'],c['start']); pix=QPixmap(); pix.loadFromData(data) if data else None")
+vs=vs.replace("peaks=waveform(c['path'],c['start'],c['end'])","peaks=self.media_data(waveform,c['path'],c['start'],c['end']) or []")
 compile(vs,str(vp),'exec')
 vp.write_text(vs,encoding='utf-8')
