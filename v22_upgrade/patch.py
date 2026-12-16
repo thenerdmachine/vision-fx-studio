@@ -166,5 +166,8 @@ change("try:filters.extend(layer_graph(len(self.clips)+int(bool(self.music))+n,i
                             graph.insert(gi,prefix[boundary:]+f"format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*({a0}+({a1-a0})*({ap}))'"+label)
                             break
                 filters.extend(graph)""")
+change("preview_color.clicked.connect(self.preview); f.addRow(preview_color)","preview_color.clicked.connect(self.preview); f.addRow(preview_color); self.preview_length=QComboBox(); self.preview_length.addItems(['3','5','10','15','30']); self.preview_length.setCurrentText('10'); f.addRow('Duração da prévia (s)',self.preview_length)")
+change("str(min(3,c['end']-c['start']))","str(min(int(self.preview_length.currentText()),c['end']-c['start']))")
+change("'scale=640:-2',cadence(c,30)","'scale=960:-2',cadence(c,30)")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
