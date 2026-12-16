@@ -259,6 +259,11 @@ change("    def proxy_info(self):","""    def prune_fx_cache(self):
     def proxy_info(self):""")
 change("path=cache[key]; self.active_proxy=(path,c['start'],speed(c))","path=cache.pop(key); cache[key]=path; self.active_proxy=(path,c['start'],speed(c))")
 change("self.proxy_seek=None; self.pending_proxy=None","self.proxy_seek=None; self.pending_proxy=None; self.prune_fx_cache()")
+change("f.addRow(self.proxy_gpu)","f.addRow(self.proxy_gpu); self.proxy_fps=QComboBox(); self.proxy_fps.addItems(['30','60','120']); self.proxy_fps.setCurrentText('30'); f.addRow('FPS da prévia FX',self.proxy_fps)")
+change("self.proxy_quality.currentIndex()))","self.proxy_quality.currentIndex(),self.proxy_fps.currentText()))")
+change("cadence(c,30),visual(c),cinema_filters(c,30)","cadence(c,int(self.proxy_fps.currentText())),visual(c),cinema_filters(c,int(self.proxy_fps.currentText()))")
+change("self.proxy_encoder_cache=['-c:v',candidate,'-b:v','8M']","self.proxy_encoder_cache=['-c:v',candidate]")
+change("return self.proxy_encoder_cache","return self.proxy_encoder_cache+(['-b:v',str([4,8,14][self.proxy_quality.currentIndex()]*max(1,int(self.proxy_fps.currentText())//30))+'M'] if len(self.proxy_encoder_cache)==2 else [])")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
 
