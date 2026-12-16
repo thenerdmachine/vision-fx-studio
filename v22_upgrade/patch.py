@@ -227,5 +227,20 @@ change("self.preview_length.hide(); f.addRow(QLabel('Prévia FX: clipe completo'
 change("'scale=960:-2',cadence(c,30)","f'scale=-2:{[480,720,1080][self.proxy_quality.currentIndex()]}',cadence(c,30)")
 change("self.saturation.value()))","self.saturation.value(),self.proxy_quality.currentIndex()))")
 change("'-c:v','libx264','-pix_fmt','yuv420p',out","'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',out")
+change("f.addRow('Qualidade da prévia FX',self.proxy_quality)","f.addRow('Qualidade da prévia FX',self.proxy_quality); self.proxy_gpu=QCheckBox('Acelerar codificação da prévia (GPU)'); self.proxy_gpu.setChecked(True); f.addRow(self.proxy_gpu)")
+change("    def preview(self):","""    def proxy_encoder(self):
+        if not self.proxy_gpu.isChecked():return ['-c:v','libx264','-preset','ultrafast','-crf','23']
+        if not hasattr(self,'proxy_encoder_cache'):
+            self.proxy_encoder_cache=['-c:v','libx264','-preset','ultrafast','-crf','23']
+            for candidate in ('h264_amf','h264_nvenc','h264_qsv'):
+                try:
+                    result=subprocess.run([shutil.which('ffmpeg') or 'ffmpeg','-hide_banner','-loglevel','error','-f','lavfi','-i','color=size=1280x720:rate=30','-frames:v','3','-pix_fmt','yuv420p','-c:v',candidate,'-f','null','-'],capture_output=True,timeout=5,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                    if result.returncode==0:
+                        self.proxy_encoder_cache=['-c:v',candidate,'-b:v','8M']
+                        break
+                except (OSError,subprocess.TimeoutExpired):pass
+        return self.proxy_encoder_cache
+    def preview(self):""")
+change("'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',out","*self.proxy_encoder(),'-pix_fmt','yuv420p',out")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
