@@ -87,7 +87,18 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           if (!(Get-MpComputerStatus).AntivirusEnabled) { throw "Defender unavailable" }
-          Update-MpSignature
+          $updated = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              Update-MpSignature -ErrorAction Stop
+              $updated = $true
+              break
+            } catch {
+              Write-Warning "Defender signature update attempt ${attempt}: $_"
+              if ($attempt -lt 3) { Start-Sleep -Seconds 30 }
+            }
+          }
+          if (!$updated) { throw "Defender signature update failed after three attempts; distribution blocked" }
           Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path output).Path
           if (Get-MpThreatDetection) { throw "Threat detection requires review" }
 
