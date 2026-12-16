@@ -215,5 +215,7 @@ change("if self.player.source().toLocalFile()!=self.clips[i]['path']:return self
         if not info and self.player.source().toLocalFile()!=self.clips[i]['path']:return self.error('Selecione o vídeo para marcar o corte.')
         t=self.player.position()/1000
         if info:t=info[1]+t*info[2]""")
+change("f.addRow('Duração da prévia (s)',self.preview_length)","self.preview_length.hide(); f.addRow(QLabel('Prévia FX: clipe completo'))")
+change("'-an','-c:v','libx264','-pix_fmt','yuv420p',out","'-map','0:v:0','-map','0:a:0?','-af',tempo(c),'-c:a','aac','-b:a','128k','-c:v','libx264','-pix_fmt','yuv420p',out")
 compile(s,str(p),'exec')
 p.write_text(s,encoding='utf-8')
